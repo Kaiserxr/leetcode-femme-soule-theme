@@ -1,0 +1,57 @@
+# Femme Soule Theme for LeetCode
+
+A Chrome extension that turns LeetCode into a pink-and-black gothic theme inspired by
+**Femme Soule** from *Drunken Goddess Reflux*.
+
+## Features
+
+**Look**
+- Art backgrounds: all 11 ending illustrations from the game (loaded from the wikily.gg wiki) plus local pictures, with sliders for darkness and how see-through the panels are
+- Glass panels across every LeetCode page (problems, problem list, profile, home, study plans), with a scanner that catches LeetCode's leftover grey boxes
+- **Gothic UI** mode (switchable): the game's fonts (Amarante, Alegreya, Oswald, Nunito), torn dialog frames on cards, pink brush-stroke buttons and a wiki-style left menu
+- Floating soul wisps in the background, and drink-bottle charms on the corners of the biggest cards
+- A draggable corner mascot with little messages
+
+**Profile page**
+- More stats: acceptance rate, active days, best streak, acceptance by difficulty, which weekdays you code, submissions per week (with a plush Femme sitting in the longest gap)
+- **Needs work**: the core topics you've solved the smallest share of, compared to your average, with links to practise them. On your own profile it counts your full solved list, so topics like Heap and Prefix Sum are included
+- **Femme's Pick**: draw a Drunken Deception card to get a random problem you haven't started from one of your weakest topics (also on the problem list)
+- An ending gallery in the game's ornate frame; set any ending as your background
+
+**Verdicts**
+- Accepted: a cheering chibi and a "First Toast" achievement
+- Wrong Answer, Time Limit, Runtime Error and the rest: Steam-style achievement toasts (Darling Died, Bad Buzz, Cocytus...)
+- Only fires right after you press Submit (or Ctrl+Enter), never when you reopen an old result
+
+## Install
+
+1. Download or clone this repo
+2. Open `chrome://extensions` and turn on **Developer mode**
+3. Click **Load unpacked** and choose the folder that contains `manifest.json`
+4. Open LeetCode. Click the extension icon to change settings
+
+After changing any file, click ↻ on the extension's card, then refresh LeetCode.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `manifest.json` | Extension setup: where it runs and what it may use |
+| `backgrounds.js` | Shared lists: backgrounds, wiki art, game UI textures, default settings |
+| `content.js` | Runs on LeetCode: theme switch, grey-box scanner, mascot, verdict pop-ups, charms, souls, Femme's Pick, profile decorations |
+| `stats.js` / `stats.css` | The extra charts on profile pages (uses LeetCode's own GraphQL data) |
+| `theme.css` | All the theme styling, including Gothic UI |
+| `popup.html/.css/.js` | The settings menu |
+| `background.js` | Small helper that lets the extension reload itself while developing |
+| `images/` | Local backgrounds, mascots, achievement icons, keychain bow, plush |
+
+## Credits
+
+This is a fan project, not affiliated with LeetCode or Alliance Arts.
+
+- *Drunken Goddess Reflux* and Femme Soule © Alliance Arts Inc.; character design by odyk
+- Fan art by **Sena.u** and **hheliebe**
+- Ending illustrations, bottles, souls, cards and UI textures are loaded from the [Drunken Goddess Reflux wiki on wikily.gg](https://wikily.gg/drunken-goddess-reflux); the Gothic UI is inspired by that wiki's design
+- Achievement icons are from the game's Steam achievements
+
+All art belongs to its creators. If you are one of them and want something removed, please open an issue.
