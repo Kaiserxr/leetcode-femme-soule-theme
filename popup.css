@@ -92,3 +92,8 @@ footer { margin-top: 6px; color: #8f7088; font-size: 10px; text-align: center; }
 .logo { height: 34px; width: auto; display: block; filter: drop-shadow(0 2px 6px rgba(232,64,159,.5)); }
 .toggles label.big { align-items: flex-start; padding: 6px 0 8px; }
 .toggles label.big small { color: #8f7088; }
+.toggles label.focus { justify-content: space-between; margin-top: 4px; }
+.toggles select {
+  background: #1c0e1d; color: #ffd6ea; border: 1px solid #6b2a52; border-radius: 6px;
+  padding: 2px 6px; font: inherit; cursor: pointer;
+}

@@ -99,7 +99,8 @@ var FS_DEFAULTS = {
   stats: true,         // extra charts on profile pages
   stickers: true,      // bottle charms, Femme's Pick, profile decorations
   souls: true,         // soul wisps drifting in the background
-  gothic: true         // wiki-style fonts, torn frames and brush buttons
+  gothic: true,        // wiki-style fonts, torn frames and brush buttons
+  focus: "interview"   // Needs work ranking: "interview" or "contest"
 };
 
 function fsBgUrl(id) {

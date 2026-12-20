@@ -11,6 +11,7 @@ chrome.storage.sync.get(FS_DEFAULTS, (s) => {
   $("stickers").checked = s.stickers;
   $("souls").checked = s.souls;
   $("gothic").checked = s.gothic;
+  $("focus").value = s.focus;
   $("dim").value = s.dim;
   $("glass").value = s.glass;
   showPct("dimval", s.dim);
@@ -49,6 +50,7 @@ $("stats").addEventListener("change", (e) => save({ stats: e.target.checked }));
 $("stickers").addEventListener("change", (e) => save({ stickers: e.target.checked }));
 $("souls").addEventListener("change", (e) => save({ souls: e.target.checked }));
 $("gothic").addEventListener("change", (e) => save({ gothic: e.target.checked }));
+$("focus").addEventListener("change", (e) => save({ focus: e.target.value }));
 $("logo").src = FS_ART.logo;
 $("logo").onerror = () => { $("logo").replaceWith(Object.assign(document.createElement("h1"), { textContent: "Femme Soule" })); };
 $("random").addEventListener("click", () => { save({ bg: "random" }); mark("random"); });
