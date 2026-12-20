@@ -242,3 +242,8 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* achievements: collapsed shelf vs full list */
+#fs-stats .fs-ach .fs-ach-full { display: none; }
+#fs-stats .fs-ach.fs-open .fs-ach-full { display: block; }
+#fs-stats .fs-ach.fs-open .fs-ach-shelf { display: none; }
+#fs-stats .fs-ach .fs-st-more { margin-top: 10px; }

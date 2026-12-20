@@ -532,23 +532,47 @@
       bar.innerHTML = `<div style="width:${(got / FS_ACH.length) * 100}%"></div>`;
       wrap.append(note, bar);
       const fmt = (t) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+      const tileFor = (a) => {
+        const st = store[a.id];
+        const t = el("div", { class: "fs-ach-tile" + (st ? " fs-got" : "") });
+        t.innerHTML = `<img alt=""><div><b></b><span></span></div>`;
+        t.querySelector("img").src = chrome.runtime.getURL("images/ach/" + a.id + ".png");
+        t.querySelector("b").textContent = a.name;
+        t.querySelector("span").textContent = !st ? a.how
+          : (a.once ? "" : "\u00d7" + st.n + " \u00b7 ") + (st.first ? "first " + fmt(st.first) : "earned before tracking");
+        t.dataset.tip = st ? `\u201c${a.line}\u201d \u00b7 ${a.how}` : `Locked \u00b7 ${a.how}`;
+        return t;
+      };
+
+      // Collapsed: a shelf of your 6 most recent unlocks (topped up with
+      // locked ones to aim for while you have fewer than 6).
+      const SHELF = 6;
+      const shelf = el("div", { class: "fs-ach-shelf" });
+      const recent = FS_ACH.filter((a) => store[a.id]).sort((x, y) => (store[y.id].last || 0) - (store[x.id].last || 0));
+      const next = FS_ACH.filter((a) => !store[a.id]);
+      const h0 = el("div", { class: "fs-ach-group" });
+      h0.textContent = recent.length ? "Latest unlocks" : "Up next";
+      const grid0 = el("div", { class: "fs-ach-grid" });
+      recent.concat(next).slice(0, SHELF).forEach((a) => grid0.append(tileFor(a)));
+      shelf.append(h0, grid0);
+      wrap.append(shelf);
+
+      // Expanded: every achievement, grouped
+      const full = el("div", { class: "fs-ach-full" });
       for (const [label, from, to] of ACH_GROUPS) {
         const h = el("div", { class: "fs-ach-group" });
         h.textContent = label;
         const grid = el("div", { class: "fs-ach-grid" });
-        for (const a of FS_ACH.slice(from, to)) {
-          const st = store[a.id];
-          const t = el("div", { class: "fs-ach-tile" + (st ? " fs-got" : "") });
-          t.innerHTML = `<img alt=""><div><b></b><span></span></div>`;
-          t.querySelector("img").src = chrome.runtime.getURL("images/ach/" + a.id + ".png");
-          t.querySelector("b").textContent = a.name;
-          t.querySelector("span").textContent = !st ? a.how
-            : (a.once ? "" : "\u00d7" + st.n + " \u00b7 ") + (st.first ? "first " + fmt(st.first) : "earned before tracking");
-          t.dataset.tip = st ? `\u201c${a.line}\u201d \u00b7 ${a.how}` : `Locked \u00b7 ${a.how}`;
-          grid.append(t);
-        }
-        wrap.append(h, grid);
+        FS_ACH.slice(from, to).forEach((a) => grid.append(tileFor(a)));
+        full.append(h, grid);
       }
+      wrap.append(full);
+
+      const btn = el("button", { class: "fs-st-more", type: "button" });
+      const label = () => wrap.classList.contains("fs-open") ? "Show less" : `See all ${FS_ACH.length} achievements`;
+      btn.textContent = label();
+      btn.addEventListener("click", () => { wrap.classList.toggle("fs-open"); btn.textContent = label(); });
+      wrap.append(btn);
     });
     return wrap;
   }
