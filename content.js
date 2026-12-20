@@ -87,6 +87,9 @@
     const z = parseInt(cs.zIndex, 10);
     const floating = cs.position === "fixed" || (cs.position === "absolute" && z >= 10);
     if (!floating) return false;
+    // full-screen wrappers behind a dialog (the dimmed backdrop) stay as they are;
+    // the dialog box inside them is styled by theme.css
+    if (/(^|\s)inset-0(\s|$)/.test(el.className) || el.classList.contains("z-modal")) return false;
     const r = el.getBoundingClientRect();
     if (r.width < 60 || r.height < 30) return false;                 // tiny badges
     if (r.top <= 8 && r.height < 90) return false;                    // top bars (nav, icon strip)

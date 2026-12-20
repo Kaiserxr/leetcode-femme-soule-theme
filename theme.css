@@ -805,3 +805,23 @@ html[data-fs="on"] .cm-editor .cm-gutters {
   background-color: transparent !important;
   border-right: 1px solid rgba(255, 111, 181, 0.18) !important;
 }
+
+/* ---------- LeetCode's confirm dialogs (Reset code etc.) ----------
+   The blur on a panel traps full-screen dialogs inside that panel and cuts
+   them off, so drop the blur while a dialog is open in it. And give the
+   dialog box itself a solid background so it stays readable everywhere,
+   including quest pages. */
+html[data-fs="on"] .flexlayout__tab:has(.z-modal) {
+  backdrop-filter: none !important;
+}
+html[data-fs="on"] .z-modal[data-fs-glass] {
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-fs="on"] .z-modal .inline-block.transform,
+html[data-fs="on"] .z-modal [role="dialog"] {
+  background-color: rgba(30, 12, 32, 0.97) !important;
+  border: 1px solid var(--fs-line) !important;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6) !important;
+}
