@@ -15,6 +15,7 @@ A Chrome extension that turns LeetCode into a pink-and-black gothic theme inspir
 **Profile page**
 - More stats: acceptance rate, active days, best streak, acceptance by difficulty, which weekdays you code, submissions per week (with a plush Femme sitting in the longest gap)
 - **Needs work**: a 0–100 mastery score per topic and a "what to drill next" ranking. Mastery weighs difficulty (Hard = 5 Easys), how cleanly you solved each problem and how recently (old solves fade to 40%, never to zero), on a curve that flattens out so grinding easy problems stops counting. The ranking is importance × gap, so core interview topics rise and niche ones like Bitmask stop nagging. A "Practice focus" setting switches the importance weights between interviews and contests. Femme's Pick draws from the top of this list
+- **Femme Soule achievements**: 22 achievements of our own, separate from LeetCode's badges, using the game's drink and ending icons. They pop up under the Accepted cheer: first-try solves, Hards, solving after a TLE, the Daily Challenge, late-night solves, 3 or 5 problems in a day, coming back after a break, solving Femme's Pick, streaks and solved-count milestones. Most can be earned again and again; your own profile shows a card with what you've unlocked, how many times and when. Saved with your Chrome sign-in
 - **Femme's Pick**: draw a Drunken Deception card to get a random problem you haven't started from one of your weakest topics (also on the problem list)
 - An ending gallery in the game's ornate frame; set any ending as your background
 
