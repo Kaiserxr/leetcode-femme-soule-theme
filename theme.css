@@ -780,3 +780,28 @@ html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] code 
 #fs-cheer .fs-cheer-ach.fs-new b { color: #ff4f8b; }
 #fs-cheer .fs-cheer-more { font: 12px system-ui, sans-serif; color: #f2c6dc; text-shadow: 0 1px 3px #000; }
 @keyframes fs-ach-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ---------- quest quiz pages: a see-through sheet behind the page column ---------- */
+html[data-fs="on"] main[data-fs-sheet] {
+  position: relative;
+  background-color: var(--fs-panel) !important;
+  border-radius: 12px;
+  padding: 4px 28px 28px !important;
+  margin-top: 12px;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+html[data-fs="on"][data-fs-gothic] main[data-fs-sheet] { border-radius: 0; }
+html[data-fs="on"][data-fs-gothic] main[data-fs-sheet]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 10px solid transparent;
+  border-image: var(--fs-ui-dialog) 30 / 10px / 0 stretch;
+  pointer-events: none;
+}
+/* CodeMirror editors (used on quest pages): no grey slab behind the line numbers */
+html[data-fs="on"] .cm-editor .cm-gutters {
+  background-color: transparent !important;
+  border-right: 1px solid rgba(255, 111, 181, 0.18) !important;
+}

@@ -97,12 +97,12 @@
   }
   function tag(el) {
     if (tagFloating(el)) return;
-    if (el.hasAttribute("data-fs-glass") || el.closest(".monaco-editor, #fs-mascot, #fs-stats, #fs-cheer")) return;
+    if (el.hasAttribute("data-fs-glass") || el.closest(".monaco-editor, .cm-editor, #fs-mascot, #fs-stats, #fs-cheer")) return;
     if (!isSolidGray(el)) return;
     const r = el.getBoundingClientRect();
-    if (r.width < 48 || r.height < 24) return; // icons, badges and thin dividers stay as they are
+    if (r.width < 48 || r.height < 32) return; // icons, badges, small switches and dividers stay as they are
     const big = r.width * r.height > innerWidth * innerHeight * 0.5;
-    const inPanel = el.parentElement && el.parentElement.closest('[data-fs-glass="panel"], .flexlayout__tab');
+    const inPanel = el.parentElement && el.parentElement.closest('[data-fs-glass="panel"], [data-fs-sheet], .flexlayout__tab');
     el.setAttribute("data-fs-glass", big ? "clear" : inPanel ? "inner" : "panel");
   }
   let scanQueued = false;
@@ -319,6 +319,16 @@
   function problemSlug() {
     const m = location.pathname.match(/^\/problems\/([^/]+)/);
     return m ? m[1] : null;
+  }
+  // Quest quiz pages (/quest/.../quiz/...) are one long page with no panels,
+  // so the text and editor sat right on the art. Give the page column a
+  // see-through sheet, like the panels elsewhere.
+  function markSheet() {
+    if (!/^\/quest\/[^/]+\/quiz\//.test(location.pathname)) return;
+    const main = document.querySelector("main");
+    if (!main || main.hasAttribute("data-fs-sheet")) return;
+    main.setAttribute("data-fs-sheet", "");
+    main.querySelectorAll('[data-fs-glass="panel"]').forEach((e) => e.setAttribute("data-fs-glass", "inner"));
   }
   // remember when you opened each problem (for the "solved within 10 minutes" achievement)
   let openedSlug = null;
@@ -553,7 +563,7 @@
     });
   }
 
-  setInterval(() => { noteOpened(); placeCharms(); decorateProfile(); updateSouls(); placePick(); markActiveNav(); prepFrames(); }, 1000);
+  setInterval(() => { noteOpened(); markSheet(); placeCharms(); decorateProfile(); updateSouls(); placePick(); markActiveNav(); prepFrames(); }, 1000);
 
   // Dev helper: lets a page script ask the extension to reload itself after
   // its files change (document.dispatchEvent(new Event("fs-dev-reload"))).
