@@ -14,7 +14,7 @@ A Chrome extension that turns LeetCode into a pink-and-black gothic theme inspir
 
 **Profile page**
 - More stats: acceptance rate, active days, best streak, acceptance by difficulty, which weekdays you code, submissions per week (with a plush Femme sitting in the longest gap)
-- **Needs work**: the core topics you've solved the smallest share of, compared to your average, with links to practise them. On your own profile it counts your full solved list, so topics like Heap and Prefix Sum are included
+- **Needs work**: a 0–100 mastery score per topic and a "what to drill next" ranking. Mastery weighs difficulty (Hard = 5 Easys), how cleanly you solved each problem and how recently (old solves fade to 40%, never to zero), on a curve that flattens out so grinding easy problems stops counting. The ranking is importance × gap, so core interview topics rise and niche ones like Bitmask stop nagging. A "Practice focus" setting switches the importance weights between interviews and contests. Femme's Pick draws from the top of this list
 - **Femme's Pick**: draw a Drunken Deception card to get a random problem you haven't started from one of your weakest topics (also on the problem list)
 - An ending gallery in the game's ornate frame; set any ending as your background
 
