@@ -15,8 +15,10 @@
   let shownFor = null;   // username we already drew charts for
   let busy = false;
 
-  chrome.storage.sync.get({ stats: true }, (s) => { enabled = s.stats; });
+  let focus = "interview"; // "interview" or "contest": changes topic importance
+  chrome.storage.sync.get({ stats: true, focus: "interview" }, (s) => { enabled = s.stats; focus = s.focus; });
   chrome.storage.onChanged.addListener((c) => {
+    if (c.focus) { focus = c.focus.newValue; document.getElementById("fs-stats")?.remove(); shownFor = null; }
     if (c.stats) {
       enabled = c.stats.newValue;
       if (!enabled) { document.getElementById("fs-stats")?.remove(); shownFor = null; }
@@ -96,22 +98,44 @@
     }).then((r) => r.json());
   }
 
-  // On YOUR OWN profile (signed in), count solved problems per topic ourselves
-  // from your full solved list. That covers topics LeetCode's public profile
-  // data leaves out, like Heap and Prefix Sum. Kept for 30 minutes.
+  // On YOUR OWN profile (signed in), go through your full solved list and
+  // score every topic ourselves. Each solved problem is worth:
+  //   difficulty weight (Easy 1, Medium 2.5, Hard 5)
+  //   x cleanliness (fewer submissions = cleaner; never below 0.6)
+  //   x recency (fades from 100% toward a 40% floor, half-way after 60 days)
+  // Old solves fade but never vanish: you don't forget everything after a
+  // couple of months. This also covers topics LeetCode's public profile data
+  // leaves out, like Heap and Prefix Sum. Kept for 30 minutes.
+  const DIFF_W = { EASY: 1, MEDIUM: 2.5, HARD: 5 };
+  const HALF_LIFE_DAYS = 60;
+  const RECENCY_FLOOR = 0.4;
+  const CLEAN_FLOOR = 0.6;
+  function problemValue(q, now) {
+    const w = DIFF_W[q.difficulty] || 1;
+    const c = Math.max(CLEAN_FLOOR, 1 / Math.sqrt(Math.max(1, q.numSubmitted || 1)));
+    const t = Date.parse(q.lastSubmittedAt);
+    const days = isNaN(t) ? 365 : Math.max(0, (now - t) / 86400000);
+    const r = RECENCY_FLOOR + (1 - RECENCY_FLOOR) * Math.pow(0.5, days / HALF_LIFE_DAYS);
+    return { v: w * c * r, t: isNaN(t) ? 0 : t };
+  }
+
   async function loadMySolvedTags(user) {
     const me = await gql("query { userStatus { username isSignedIn } }");
     const st = me.data && me.data.userStatus;
     if (!st || !st.isSignedIn || st.username.toLowerCase() !== user.toLowerCase()) return null;
 
-    const key = "solvedTags_" + st.username;
+    const key = "solvedTags2_" + st.username;
     const cached = await new Promise((r) => chrome.storage.local.get({ [key]: null }, (o) => r(o[key])));
     if (cached && Date.now() - cached.t < 30 * 60 * 1000) return cached.data;
 
     const Q = `query fsSolved($f: UserProgressQuestionListInput) {
-      userProgressQuestionList(filters: $f) { totalNum questions { titleSlug topicTags { slug } } }
+      userProgressQuestionList(filters: $f) {
+        totalNum
+        questions { titleSlug difficulty lastSubmittedAt numSubmitted topicTags { slug } }
+      }
     }`;
-    const counts = {};
+    const counts = {}, topics = {};
+    const now = Date.now();
     let skip = 0, total = Infinity, seen = 0;
     const PAGE = 50;
     while (skip < total && skip < 5000) {
@@ -120,11 +144,21 @@
       if (!list) return null;
       total = list.totalNum;
       if (!list.questions.length) break;
-      for (const q of list.questions) for (const t of q.topicTags) counts[t.slug] = (counts[t.slug] || 0) + 1;
+      for (const q of list.questions) {
+        const { v, t } = problemValue(q, now);
+        const d = (q.difficulty || "EASY")[0].toLowerCase(); // e / m / h
+        for (const tag of q.topicTags) {
+          counts[tag.slug] = (counts[tag.slug] || 0) + 1;
+          const o = topics[tag.slug] || (topics[tag.slug] = { S: 0, e: 0, m: 0, h: 0, last: 0 });
+          o.S += v;
+          o[d] = (o[d] || 0) + 1;
+          if (t > o.last) o.last = t;
+        }
+      }
       seen += list.questions.length;
       skip += PAGE;
     }
-    const data = { counts, solved: seen };
+    const data = { counts, topics, solved: seen };
     chrome.storage.local.set({ [key]: { t: Date.now(), data } });
     return data;
   }
@@ -185,8 +219,8 @@
     box.append(card("Submissions per week · last 12 months", weeklyChart(cal), "wide"));
 
     if (d.tagTotals) {
-      box.append(card("Needs work · core topics you've solved the smallest share of",
-        needsWorkChart(u.tagProblemCounts, d.tagTotals, ac.All.count / all.All.count, d.mySolved), "wide", true));
+      box.append(card("Needs work \u00b7 what to drill next",
+        needsWorkChart(u.tagProblemCounts, d.tagTotals, d.mySolved, focus), "wide", true));
     }
 
     const contests = (d.userContestRankingHistory || []).filter((h) => h.attended);
@@ -202,12 +236,16 @@
   }
   function pct(a, b) { return b ? Math.round((a / b) * 100) : 0; }
 
-  /* ---- chart: weakest core topics ----
-     For each core interview topic: what share of its problems you've solved.
-     Comparing shares (not raw counts) is fair to small topics: 19 of 114
-     Backtracking problems is a bigger share than 226 of 2,281 Array ones.
-     The dashed line is your share across ALL problems, so bars left of it
-     are topics you've done less of than usual. */
+  /* ---- chart: Needs work ----
+     Two numbers per topic:
+     MASTERY (0-100): how strong you are. Your weighted solves S (see
+       problemValue) go through a curve that flattens out: 100 x (1 - e^(-S/K)).
+       So the 300th easy Array problem barely moves it. K grows with the size
+       of the topic (bigger topics need more work) but is capped, so a huge
+       topic like Array doesn't need hundreds of solves.
+     PRIORITY: what to drill next = importance x (100 - mastery). Core
+       interview topics count 1.5x, niche ones 0.4x, so Bitmask doesn't sit at
+       the top forever. The "Practice focus" setting changes these weights. */
   const CORE = [
     "array", "string", "hash-table", "math", "dynamic-programming", "sorting", "greedy",
     "depth-first-search", "breadth-first-search", "binary-search", "tree", "binary-tree",
@@ -220,49 +258,80 @@
   // them when we counted your solved list ourselves (your own profile).
   const EXTRA = ["heap-priority-queue", "prefix-sum", "binary-search-tree", "memoization", "counting"];
 
-  function needsWorkChart(t, totals, avg, mine) {
+  const IMPORTANCE = {
+    interview: {
+      high: ["dynamic-programming", "graph", "binary-search", "sliding-window", "two-pointers",
+        "heap-priority-queue", "tree", "binary-tree", "depth-first-search", "breadth-first-search",
+        "monotonic-stack", "prefix-sum", "hash-table"],
+      low: ["bitmask", "segment-tree", "binary-indexed-tree"]
+    },
+    contest: {
+      high: ["dynamic-programming", "graph", "binary-search", "greedy", "math", "prefix-sum",
+        "bit-manipulation", "shortest-path", "union-find", "segment-tree", "heap-priority-queue",
+        "two-pointers", "sorting"],
+      low: ["design", "linked-list", "queue"]
+    }
+  };
+  function importance(slug, focus) {
+    const set = IMPORTANCE[focus] || IMPORTANCE.interview;
+    return set.high.includes(slug) ? 1.5 : set.low.includes(slug) ? 0.4 : 1;
+  }
+  // Average worth of one solve when all we have is a count (someone else's
+  // profile): roughly a cleanly solved Medium from a while ago.
+  const GUESS_PER_SOLVE = 1.6;
+
+  function needsWorkChart(t, totals, mine, focus) {
     let solved = {};
     for (const x of [...t.advanced, ...t.intermediate, ...t.fundamental]) solved[x.tagSlug] = x.problemsSolved;
     // Use our own count only if it agrees with LeetCode's numbers for the
     // topics both know about (guards against a half-loaded or odd list).
-    let full = !!(mine && mine.counts);
+    let full = !!(mine && mine.counts && mine.topics);
     if (full) {
       const shared = Object.keys(solved).filter((k) => solved[k] >= 10);
       const agree = shared.filter((k) => (mine.counts[k] || 0) >= solved[k] * 0.8).length;
       if (shared.length && agree < shared.length * 0.8) full = false;
     }
     if (full) solved = mine.counts;
+    const now = Date.now();
     const rows = (full ? CORE.concat(EXTRA) : CORE)
       .filter((slug) => totals[slug] && totals[slug].total >= 30) // tiny topics would be noisy
       .map((slug) => {
         const n = solved[slug] || 0, total = totals[slug].total;
-        return { slug, name: totals[slug].name, n, total, rate: n / total };
+        const info = full ? (mine.topics[slug] || { S: 0, e: 0, m: 0, h: 0, last: 0 }) : null;
+        const S = info ? info.S : n * GUESS_PER_SOLVE;
+        const K = Math.min(45, Math.max(12, 2 * Math.sqrt(total)));
+        const mastery = Math.round(100 * (1 - Math.exp(-S / K)));
+        const imp = importance(slug, focus);
+        return { slug, name: totals[slug].name, n, total, info, mastery, imp, priority: imp * (100 - mastery) };
       })
-      .sort((a, b) => a.rate - b.rate);
+      .sort((a, b) => b.priority - a.priority || a.mastery - b.mastery);
     const SHOW = 8;
-    // remember the weakest few for Femme's Pick (only from your own profile)
+    // remember the top few for Femme's Pick (only from your own profile)
     if (full) chrome.storage.local.set({ weakTopics: rows.slice(0, 5).map((r) => ({ slug: r.slug, name: r.name })) });
-    const max = Math.max(avg * 2, ...rows.map((r) => r.rate)) * 1.05;
-    const pctTxt = (v) => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
+    const ago = (ms) => {
+      if (!ms) return "never";
+      const d = Math.floor((now - ms) / 86400000);
+      return d < 1 ? "today" : d === 1 ? "yesterday" : d < 60 ? d + " days ago" : Math.round(d / 30) + " months ago";
+    };
+    const impTxt = (x) => x > 1 ? "core topic \u00d71.5" : x < 1 ? "niche topic \u00d70.4" : "standard \u00d71";
 
     const wrap = el("div", { class: "fs-st-need" });
     const note = el("div", { class: "fs-st-note" });
-    note.innerHTML = `<span class="fs-st-avgkey"></span> your average across all problems: <b>${pctTxt(avg)}</b> · click a topic to practice it`;
+    note.innerHTML = `Bar = <b>mastery</b> (0\u2013100). Sorted by what to drill next: ` +
+      `<b>${focus === "contest" ? "contest" : "interview"}</b> importance \u00d7 how far from mastered. Click a topic to practice it.`;
     wrap.append(note);
     rows.forEach((r, i) => {
-      // severity: how far below your average this topic is
-      const ratio = r.rate / avg;
-      const sev = ratio < 0.4 ? "fs-sev3" : ratio < 0.75 ? "fs-sev2" : ratio < 1 ? "fs-sev1" : "fs-sev0";
+      const sev = r.mastery < 25 ? "fs-sev3" : r.mastery < 50 ? "fs-sev2" : r.mastery < 75 ? "fs-sev1" : "fs-sev0";
       const row = el("a", { class: "fs-st-nrow fs-stripe " + sev + (i >= SHOW ? " fs-more" : ""), href: `/problem-list/${r.slug}/` });
-      row.innerHTML = `<div class="fs-st-hlabel"></div>
-        <div class="fs-st-ntrack">
-          <div class="fs-st-nfill" style="width:${(r.rate / max) * 100}%"></div>
-          <div class="fs-st-avg" style="left:${(avg / max) * 100}%"></div>
-        </div>
-        <div class="fs-st-nval"><b>${pctTxt(r.rate)}</b> <span>${r.n} / ${r.total}</span></div>`;
-      row.querySelector(".fs-st-hlabel").textContent = r.name;
-      row.dataset.tip = `${r.name}: ${r.n} of ${r.total} solved (${pctTxt(r.rate)}) · ` +
-        (r.rate < avg ? `below your ${pctTxt(avg)} average` : `at or above your ${pctTxt(avg)} average`);
+      row.innerHTML = `<div class="fs-st-hlabel"><span></span>${r.imp > 1 ? '<i class="fs-st-core" title="core topic">\u2605</i>' : ""}</div>
+        <div class="fs-st-ntrack"><div class="fs-st-nfill" style="width:${Math.max(r.mastery, 1)}%"></div></div>
+        <div class="fs-st-nval"><b>${r.mastery}</b> <span></span></div>`;
+      row.querySelector(".fs-st-hlabel span").textContent = r.name;
+      const mix = r.info ? `${r.info.e} E \u00b7 ${r.info.m} M \u00b7 ${r.info.h} H` : `${r.n} solved`;
+      row.querySelector(".fs-st-nval span").textContent = mix;
+      row.dataset.tip = `${r.name} \u00b7 mastery ${r.mastery}/100 \u00b7 ${r.n} of ${r.total} solved` +
+        (r.info ? ` (${mix}), last ${ago(r.info.last)}` : "") +
+        ` \u00b7 ${impTxt(r.imp)} \u00b7 priority ${Math.round(r.priority)}`;
       wrap.append(row);
     });
     if (rows.length > SHOW) {
@@ -277,8 +346,10 @@
     const foot = el("div", { class: "fs-st-foot" });
     foot.innerHTML = `<span class="fs-i">i</span><span></span>`;
     foot.lastChild.textContent = full
-      ? `Counted from your full solved list (${mine.solved} problems), so every topic is included.`
-      : "Heap, Prefix Sum and a few other topics only show on your own profile while you're signed in.";
+      ? `Scored from your full solved list (${mine.solved} problems): Hards count 5\u00d7 an Easy, Mediums 2.5\u00d7; ` +
+        `fewer submissions count more; old solves fade to 40% over a few months. \u2605 = core topic.`
+      : "Estimated from solve counts only. On your own profile (signed in) it also weighs difficulty, " +
+        "submissions and how recently you solved each problem, and adds Heap, Prefix Sum and more.";
     wrap.append(foot);
     return wrap;
   }

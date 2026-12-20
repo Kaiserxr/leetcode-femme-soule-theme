@@ -166,7 +166,7 @@
 
 /* Needs work rows */
 #fs-stats .fs-st-need { gap: 0; }
-#fs-stats .fs-st-nrow { grid-template-columns: 190px 1fr 110px; transition: background 0.15s; }
+#fs-stats .fs-st-nrow { grid-template-columns: 190px 1fr 150px; transition: background 0.15s; }
 #fs-stats .fs-st-nrow:hover { background: rgba(255, 111, 181, 0.14) !important; }
 #fs-stats .fs-st-need .fs-more { display: none; }
 #fs-stats .fs-st-need.fs-open .fs-more { display: grid; }
@@ -209,3 +209,8 @@
 
 #fs-stats .fs-gap-plush { filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
 #fs-stats .fs-gap-cap { fill: #ff9bcb; font-size: 12px; font-style: italic; }
+
+/* Needs work: star on core topics */
+#fs-stats .fs-st-nrow .fs-st-hlabel { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#fs-stats .fs-st-nrow .fs-st-hlabel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fs-stats .fs-st-core { font-style: normal; font-size: 10px; color: var(--st-pink); opacity: 0.85; }
