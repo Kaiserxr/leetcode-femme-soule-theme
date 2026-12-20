@@ -1,0 +1,527 @@
+/* Femme Soule Theme — content script
+   1. Reads your settings and switches the theme on <html> (data-fs="on").
+   2. Sets the background picture and how dark it is (CSS variables).
+   3. Keeps LeetCode in dark mode while the theme is on.
+   4. Adds the corner mascot card and the "Accepted" celebration. */
+(function () {
+  const root = document.documentElement;
+  const url = (p) => chrome.runtime.getURL(p);
+  let settings = { ...FS_DEFAULTS };
+
+  const LINES = [
+    "no TLE today \u2661",
+    "ganbatte~",
+    "one more problem?",
+    "check the edge cases!",
+    "you're doing great \u2661",
+    "off-by-one? again?",
+    "dp is just recursion with a memory \u2661",
+    "hydrate. then code."
+  ];
+
+  function pick(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  /* ---------- apply theme ---------- */
+  function apply() {
+    if (!settings.enabled) {
+      root.removeAttribute("data-fs");
+      removeMascot();
+      return;
+    }
+    root.setAttribute("data-fs", "on");
+    const bg = fsBgUrl(settings.bg === "random" ? pick(FS_BACKGROUNDS).id : settings.bg);
+    root.style.setProperty("--fs-bg", `url("${bg.url}")`);
+    root.toggleAttribute("data-fs-tint", bg.tint);
+    root.style.setProperty("--fs-dim", String(settings.dim));
+    root.style.setProperty("--fs-glass", String(settings.glass));
+    forceDark();
+    if (settings.mascot) addMascot(); else removeMascot();
+    root.toggleAttribute("data-fs-stickers", !!settings.stickers);
+    // Gothic UI: the wiki-style fonts, torn frames and brush buttons
+    root.toggleAttribute("data-fs-gothic", !!settings.gothic);
+    root.style.setProperty("--fs-ui-dialog", `url("${FS_UI.dialog}")`);
+    root.style.setProperty("--fs-ui-frame", `url("${FS_UI.frame}")`);
+    root.style.setProperty("--fs-ui-brush", `url("${FS_UI.brush}")`);
+    root.style.setProperty("--fs-ui-brush-grey", `url("${FS_UI.brushGrey}")`);
+    root.style.setProperty("--fs-ui-mint", `url("${FS_UI.mint}")`);
+    if (settings.gothic) loadFonts();
+  }
+
+  // Amarante (headings), Alegreya (titles), Oswald (buttons/nav), Nunito (text)
+  function loadFonts() {
+    if (document.getElementById("fs-fonts")) return;
+    const link = document.createElement("link");
+    link.id = "fs-fonts";
+    link.rel = "stylesheet";
+    link.href = "https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Amarante&family=Nunito:wght@400;600;700;800&family=Oswald:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap";
+    (document.head || document.documentElement).appendChild(link);
+  }
+
+  // LeetCode's dark styles hang off a "dark" class on <html>.
+  function forceDark() {
+    if (settings.enabled && !root.classList.contains("dark")) root.classList.add("dark");
+  }
+  new MutationObserver(forceDark).observe(root, { attributes: true, attributeFilter: ["class"] });
+
+  /* ---------- leftover solid boxes ----------
+     Some LeetCode pages (home, study plans, profile...) paint hard-coded dark
+     grays that our CSS rules don't name. This finds any solid dark-gray box
+     and tags it, so theme.css can make it see-through:
+       data-fs-glass="clear"  big page backgrounds -> fully transparent
+       data-fs-glass="panel"  cards and sidebars   -> plum glass
+       data-fs-glass="inner"  boxes inside a panel -> faint tint (no stacking) */
+  function isSolidGray(el) {
+    const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+    if (!m) return false;
+    const [r, g, b, a = 1] = m.map(Number);
+    return a > 0.5 && r < 80 && Math.abs(r - g) < 8 && Math.abs(g - b) < 8;
+  }
+  // Floating boxes (surveys, pop-ups, toasts) must stay readable: give them a
+  // nearly solid background, whatever colour they had.
+  function tagFloating(el) {
+    if (el.getAttribute("data-fs-glass") === "popup" || el.closest("#fs-mascot, #fs-stats, #fs-cheer, #fs-tip, #fs-pick, #fs-souls")) return false;
+    const cs = getComputedStyle(el);
+    // fixed boxes, or absolute ones layered above the page (menus, dropdowns)
+    const z = parseInt(cs.zIndex, 10);
+    const floating = cs.position === "fixed" || (cs.position === "absolute" && z >= 10);
+    if (!floating) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 60 || r.height < 30) return false;                 // tiny badges
+    if (r.top <= 8 && r.height < 90) return false;                    // top bars (nav, icon strip)
+    if (r.width * r.height > innerWidth * innerHeight * 0.6) return false; // full-screen overlays
+    if (!el.textContent.trim()) return false;
+    el.setAttribute("data-fs-glass", "popup");
+    return true;
+  }
+  function tag(el) {
+    if (tagFloating(el)) return;
+    if (el.hasAttribute("data-fs-glass") || el.closest(".monaco-editor, #fs-mascot, #fs-stats, #fs-cheer")) return;
+    if (!isSolidGray(el)) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 48 || r.height < 24) return; // icons, badges and thin dividers stay as they are
+    const big = r.width * r.height > innerWidth * innerHeight * 0.5;
+    const inPanel = el.parentElement && el.parentElement.closest('[data-fs-glass="panel"], .flexlayout__tab');
+    el.setAttribute("data-fs-glass", big ? "clear" : inPanel ? "inner" : "panel");
+  }
+  let scanQueued = false;
+  const pending = new Set();
+  function queueScan(node) {
+    pending.add(node);
+    if (scanQueued) return;
+    scanQueued = true;
+    setTimeout(() => {
+      scanQueued = false;
+      if (!settings.enabled) { pending.clear(); return; }
+      for (const n of pending) {
+        if (n.nodeType !== 1 || !n.isConnected) continue;
+        tag(n);
+        n.querySelectorAll("div, section, aside, nav, header, main, ul, li, a, button, span").forEach(tag);
+      }
+      pending.clear();
+    }, 40);
+  }
+  function startScanner() {
+    if (!document.body) { document.addEventListener("DOMContentLoaded", startScanner, { once: true }); return; }
+    queueScan(document.body);
+    new MutationObserver((muts) => {
+      for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) queueScan(n);
+    }).observe(document.body, { childList: true, subtree: true });
+    // a slow full pass catches boxes that changed colour without being re-added
+    setInterval(() => queueScan(document.body), 5000);
+  }
+
+  /* ---------- mascot ----------
+     Drag it anywhere; it remembers where you left it. */
+  function addMascot() {
+    if (!document.body) { document.addEventListener("DOMContentLoaded", addMascot, { once: true }); return; }
+    if (document.getElementById("fs-mascot") || sessionStorage.getItem("fs-mascot-hidden")) return;
+    const box = document.createElement("div");
+    box.id = "fs-mascot";
+    box.innerHTML = `
+      <div class="fs-bubble"></div>
+      <img alt="" draggable="false" src="${url("images/mascot-" + pick(FS_MASCOTS) + ".webp")}">
+      <button class="fs-close" title="Hide until this tab is closed">&times;</button>`;
+    const bubble = box.querySelector(".fs-bubble");
+    bubble.textContent = pick(LINES);
+    box.querySelector(".fs-close").addEventListener("click", () => {
+      sessionStorage.setItem("fs-mascot-hidden", "1");
+      box.remove();
+    });
+    chrome.storage.local.get({ mascotPos: null }, ({ mascotPos }) => {
+      if (mascotPos) placeMascot(box, mascotPos.x, mascotPos.y);
+    });
+    makeDraggable(box, () => {
+      bubble.textContent = pick(LINES);
+      box.classList.remove("fs-wiggle"); void box.offsetWidth; box.classList.add("fs-wiggle");
+    });
+    document.body.appendChild(box);
+  }
+  // x, y = fraction of the window (0..1) where the card's centre sits
+  function placeMascot(box, x, y) {
+    box.style.left = `calc(${x * 100}vw - 48px)`;
+    box.style.top = `calc(${y * 100}vh - 48px)`;
+    box.style.right = "auto";
+    box.style.bottom = "auto";
+    box.classList.toggle("fs-left", x < 0.5);
+  }
+  function makeDraggable(box, onClick) {
+    const img = box.querySelector("img");
+    img.addEventListener("pointerdown", (e) => {
+      const sx = e.clientX, sy = e.clientY;
+      let moved = false;
+      img.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+        moved = true;
+        box.classList.add("fs-dragging");
+        placeMascot(box, ev.clientX / innerWidth, ev.clientY / innerHeight);
+      };
+      const up = (ev) => {
+        img.removeEventListener("pointermove", move);
+        img.removeEventListener("pointerup", up);
+        box.classList.remove("fs-dragging");
+        if (moved) {
+          const x = Math.min(0.97, Math.max(0.03, ev.clientX / innerWidth));
+          const y = Math.min(0.95, Math.max(0.05, ev.clientY / innerHeight));
+          placeMascot(box, x, y);
+          chrome.storage.local.set({ mascotPos: { x, y } });
+        } else onClick();
+      };
+      img.addEventListener("pointermove", move);
+      img.addEventListener("pointerup", up);
+    });
+  }
+  function removeMascot() {
+    const m = document.getElementById("fs-mascot");
+    if (m) m.remove();
+  }
+
+  /* ---------- verdict pop-ups ---------- */
+  // Accepted gets the big cheer; the others get a small achievement toast.
+  const VERDICTS = [
+    { test: /^Wrong Answer/i,          icon: "darling-died", title: "DARLING DIED",  line: "...D-did I make you drink too much...?" },
+    { test: /^Time Limit/i,            icon: "bad-buzz",     title: "Bad Buzz",      line: "Is it hard? Does it hurt?" },
+    { test: /^Runtime Error/i,         icon: "cocytus",      title: "COCYTUS",       line: "Spit it all out and try again." },
+    { test: /^Memory Limit/i,          icon: "99",           title: "99",            line: "This one... isn't it seriously off-limits...?" },
+    { test: /^Compile Error/i,         icon: "water",        title: "Water",         line: "There's nothing written on it! Darling, this one's a dud!" },
+    { test: /^Output Limit/i,          icon: "pandoras-box", title: "PANDORA'S BOX", line: "Just forget all about it." }
+  ];
+  let lastCelebrated = 0;
+  function celebrate() {
+    if (!settings.enabled || !settings.celebrate) return;
+    if (Date.now() - lastCelebrated < 8000) return; // once per submission
+    lastCelebrated = Date.now();
+    const pop = document.createElement("div");
+    pop.id = "fs-cheer";
+    pop.innerHTML = `
+      <img alt="" src="${url("images/cheer.webp")}">
+      <div class="fs-cheer-text">ACCEPTED \u2661</div>
+      <div class="fs-cheer-ach"><img alt="" src="${url("images/ach/first-toast.png")}"><span><b>First Toast</b> \u00b7 Cheers, Darling.</span></div>`;
+    document.body.appendChild(pop);
+    setTimeout(() => pop.classList.add("fs-out"), 3600);
+    setTimeout(() => pop.remove(), 4200);
+  }
+  function verdictToast(verdict) {
+    if (!settings.enabled || !settings.celebrate) return;
+    const v = VERDICTS.find((x) => x.test.test(verdict));
+    if (!v) return;
+    document.getElementById("fs-toast")?.remove();
+    const t = document.createElement("div");
+    t.id = "fs-toast";
+    t.innerHTML = `<img alt="" src="${url("images/ach/" + v.icon + ".png")}"><div><b></b><span></span></div>`;
+    t.querySelector("b").textContent = v.title;
+    t.querySelector("span").textContent = v.line;
+    document.body.appendChild(t);
+    setTimeout(() => t.classList.add("fs-out"), 3800);
+    setTimeout(() => t.remove(), 4300);
+  }
+
+  // Only celebrate a result that comes right after YOU press Submit.
+  // (LeetCode also shows "Accepted" when you reopen the result tab or look at
+  // an old submission, and that shouldn't count.)
+  let submittedAt = 0;
+  let sawOldResultGo = false; // the previous result has to disappear first
+  const SUBMIT_WINDOW = 2 * 60 * 1000; // a verdict must arrive within 2 minutes
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest('[data-e2e-locator="console-submit-button"]')) {
+      submittedAt = Date.now();
+      sawOldResultGo = false;
+    }
+  }, true);
+  // LeetCode's keyboard shortcut for Submit is Ctrl+Enter (Cmd+Enter on Mac)
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      submittedAt = Date.now();
+      sawOldResultGo = false;
+    }
+  }, true);
+
+  // LeetCode shows the verdict in an element with this test id after you submit.
+  function watchVerdicts() {
+    if (!document.body) { document.addEventListener("DOMContentLoaded", watchVerdicts, { once: true }); return; }
+    new MutationObserver(() => {
+      if (!submittedAt) return;
+      if (Date.now() - submittedAt > SUBMIT_WINDOW) { submittedAt = 0; return; }
+      const el = document.querySelector('[data-e2e-locator="submission-result"]');
+      const verdict = el ? el.textContent.trim() : "";
+      if (!verdict || /pending|judging/i.test(verdict)) { sawOldResultGo = true; return; } // still waiting
+      if (!sawOldResultGo) return; // this is the old result, still on screen
+      submittedAt = 0; // one verdict per submit, whatever it is
+      if (verdict === "Accepted") celebrate(); else verdictToast(verdict);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  /* ---------- bottle charms ----------
+     One rule, everywhere: the biggest cards on a page each get a drink bottle
+     tucked behind their top-right corner, handed out in the game's menu order
+     from the top of the page down. Same page, same bottles, every visit.
+     Not on the problem page, where space is tight. */
+  function isProblemPage() { return /^\/problems\//.test(location.pathname); }
+  function placeCharms() {
+    const off = !settings.enabled || !settings.stickers || isProblemPage();
+    if (off) { document.querySelectorAll(".fs-charm").forEach((c) => c.remove()); return; }
+    const cards = [...document.querySelectorAll('[data-fs-glass="panel"], .rounded-lg.shadow-down-01, #fs-stats .fs-st-card')]
+      .filter((c) => {
+        if (c.closest("#fs-pick, #fs-mascot, #fs-toast, #fs-cheer")) return false;
+        if (c.parentElement && c.parentElement.closest('[data-fs-glass="panel"], .rounded-lg.shadow-down-01')) return false; // only outer cards
+        const r = c.getBoundingClientRect();
+        return r.width > 240 && r.height > 160 && !c.querySelector(":scope > .fs-corner-bow");
+      })
+      .sort((a, b) => {
+        const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        return (ra.top - rb.top) || (ra.left - rb.left);
+      })
+      .slice(0, 4);
+    cards.forEach((card, i) => {
+      const bottle = FS_ART.bottles[i % FS_ART.bottles.length];
+      let c = card.querySelector(":scope > .fs-charm");
+      if (c && c.dataset.name === bottle.name) return;
+      if (!c) {
+        if (getComputedStyle(card).position === "static") card.style.position = "relative";
+        c = document.createElement("img");
+        c.className = "fs-charm"; c.alt = "";
+        card.appendChild(c);
+      }
+      c.dataset.name = bottle.name;
+      c.title = bottle.name;
+      c.src = bottle.url;
+    });
+    // charms on cards that are no longer in the top four go away
+    document.querySelectorAll(".fs-charm").forEach((c) => { if (!cards.includes(c.parentElement)) c.remove(); });
+  }
+
+  /* ---------- floating souls ----------
+     The game's soul wisps drift slowly across the background, behind the panels. */
+  function updateSouls() {
+    const on = settings.enabled && settings.souls;
+    let layer = document.getElementById("fs-souls");
+    if (!on) { if (layer) layer.remove(); return; }
+    if (layer || !document.body) return;
+    layer = document.createElement("div");
+    layer.id = "fs-souls";
+    FS_ART.souls.forEach((src, i) => {
+      const img = document.createElement("img");
+      img.alt = ""; img.src = src;
+      img.style.setProperty("--fs-y", (12 + i * 17) + "vh");
+      img.style.setProperty("--fs-dur", (46 + i * 9) + "s");
+      img.style.setProperty("--fs-delay", (-i * 13) + "s");
+      img.style.setProperty("--fs-size", (54 + (i % 3) * 14) + "px");
+      layer.appendChild(img);
+    });
+    document.body.appendChild(layer);
+  }
+
+  /* ---------- Femme's Pick ----------
+     A face-down Drunken Deception card. Draw it to get a random problem you
+     haven't started, from one of your weakest topics (saved from your profile
+     stats; a sensible default list until then). */
+  const DEFAULT_WEAK = ["graph", "binary-search", "heap-priority-queue", "bit-manipulation", "monotonic-stack"];
+  async function gql(query, variables) {
+    const r = await fetch("/graphql/", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
+    return r.json();
+  }
+  async function drawProblem() {
+    const { weakTopics } = await new Promise((r) => chrome.storage.local.get({ weakTopics: null }, r));
+    const topics = (weakTopics && weakTopics.length ? weakTopics : DEFAULT_WEAK.map((slug) => ({ slug, name: slug.replace(/-/g, " ") }))).slice(0, 5);
+    const premium = await gql("query { userStatus { isPremium } }").then((j) => j.data.userStatus.isPremium).catch(() => false);
+    for (let tries = 0; tries < 6; tries++) {
+      const t = topics[Math.floor(Math.random() * topics.length)];
+      const j = await gql(`query fsPick($f: QuestionListFilterInput) { randomQuestion(categorySlug: "", filters: $f) { titleSlug title isPaidOnly difficulty } }`,
+        { f: { tags: [t.slug], status: "NOT_STARTED" } });
+      const q = j.data && j.data.randomQuestion;
+      if (q && (premium || !q.isPaidOnly)) return { topic: t, q };
+      console.warn("[Femme Soule] pick try", tries, t.slug, JSON.stringify(j).slice(0, 200));
+    }
+    return null;
+  }
+  function buildPick() {
+    const box = document.createElement("div");
+    box.id = "fs-pick";
+    box.innerHTML = `
+      <button class="fs-pick-card" type="button" title="Draw a card">
+        <span class="fs-pick-inner">
+          <img class="fs-pick-back" alt="">
+          <img class="fs-pick-face" alt="">
+        </span>
+      </button>
+      <div class="fs-pick-text">
+        <b>Femme's Pick</b>
+        <span class="fs-pick-msg">Draw a card: a random problem you haven't started, from your weakest topics.</span>
+        <a class="fs-pick-go" hidden></a>
+        <button class="fs-pick-draw" type="button">Draw a card</button>
+      </div>`;
+    box.querySelector(".fs-pick-back").src = FS_ART.cardback;
+    const card = box.querySelector(".fs-pick-card"), msg = box.querySelector(".fs-pick-msg");
+    const go = box.querySelector(".fs-pick-go"), btn = box.querySelector(".fs-pick-draw");
+    let busy = false;
+    async function draw() {
+      if (busy) return;
+      busy = true;
+      card.classList.remove("fs-flipped");
+      go.hidden = true;
+      msg.textContent = "Shuffling...";
+      const face = FS_ART.cards[Math.floor(Math.random() * FS_ART.cards.length)];
+      box.querySelector(".fs-pick-face").src = face.url;
+      let err = "";
+      const pick = await drawProblem().catch((e) => { err = String(e && e.message || e); console.warn("[Femme Soule] pick failed:", e); return null; });
+      card.classList.add("fs-flipped");
+      if (pick) {
+        msg.textContent = `${face.name} \u00b7 from ${pick.topic.name}`;
+        go.textContent = `${pick.q.title} (${pick.q.difficulty}) \u2192`;
+        go.href = `/problems/${pick.q.titleSlug}/`;
+        go.hidden = false;
+        btn.textContent = "Draw again";
+      } else {
+        msg.textContent = "The deck came up empty. Try again in a moment." + (err ? " (" + err + ")" : "");
+      }
+      busy = false;
+    }
+    card.addEventListener("click", draw);
+    btn.addEventListener("click", draw);
+    return box;
+  }
+  function placePick() {
+    const off = !settings.enabled || !settings.stickers;
+    const existing = document.getElementById("fs-pick");
+    if (off) { if (existing) existing.remove(); return; }
+    if (existing && existing.isConnected) return;
+    let spot = null, where = "before";
+    if (/^\/problemset\/?/.test(location.pathname)) {
+      // top of the right-hand column, above the daily-challenge calendar
+      const head = [...document.querySelectorAll("main div, div")].find((e) =>
+        e.children.length && /^Day\s*\d+/.test(e.textContent.trim()) && e.textContent.trim().length < 40);
+      const cal = head && head.closest(".shadow-down-01");
+      if (cal) spot = cal.parentElement && cal.parentElement.offsetWidth < 420 ? cal.parentElement : cal;
+    } else if (/^\/u\/[^/]+\/?$/.test(location.pathname)) {
+      const need = document.querySelector("#fs-stats .fs-st-need");
+      if (need) { spot = need.closest(".fs-st-card"); where = "after"; }
+    }
+    if (!spot) return;
+    const box = buildPick();
+    if (where === "after") spot.after(box); else spot.before(box);
+  }
+
+  /* ---------- profile page decorations ---------- */
+  function decorateProfile() {
+    const onProfile = /^\/u\/[^/]+\/?$/.test(location.pathname);
+    if (!settings.enabled || !settings.stickers || !onProfile) {
+      document.querySelectorAll(".fs-avatar-bow, .fs-standee, .fs-gallery").forEach((e) => e.remove());
+      return;
+    }
+    // the keychain bow sits on the avatar
+    // the big profile picture in the page (not the small one in the top bar)
+    const avatar = [...document.querySelectorAll('main img[alt="Avatar"]')]
+      .find((i) => i.getBoundingClientRect().width >= 60);
+    if (avatar && !document.querySelector(".fs-avatar-bow")) {
+      const holder = avatar.parentElement;
+      if (getComputedStyle(holder).position === "static") holder.style.position = "relative";
+      const b = document.createElement("img");
+      b.className = "fs-avatar-bow"; b.alt = ""; b.src = url("images/bow.png");
+      holder.appendChild(b);
+    }
+    // an ending illustration in the game's ornate frame, at the bottom of the left column
+    if (avatar && !document.querySelector(".fs-gallery")) {
+      let col = avatar, found = null;
+      while (col && col !== document.body) {
+        if (col.offsetWidth >= 220 && col.offsetWidth <= 420 && col.offsetHeight > 500) { found = col; break; }
+        col = col.parentElement;
+      }
+      if (found) found.appendChild(buildGallery());
+    }
+  }
+
+  function buildGallery() {
+    const ends = FS_BACKGROUNDS.filter((b) => b.ending);
+    let i = Math.max(0, ends.findIndex((b) => b.id === settings.bg));
+    const g = document.createElement("div");
+    g.className = "fs-gallery";
+    g.innerHTML = `
+      <div class="fs-gallery-frame"><img alt=""></div>
+      <div class="fs-gallery-plate">
+        <button class="fs-gal-prev" type="button" title="Previous ending">\u2039</button>
+        <div class="fs-gal-text"><b></b><span></span></div>
+        <button class="fs-gal-next" type="button" title="Next ending">\u203a</button>
+      </div>
+      <button class="fs-gal-use" type="button">Use as background</button>`;
+    const show = () => {
+      const e = ends[i];
+      g.querySelector("img").src = e.url;
+      g.querySelector("b").textContent = e.ending;
+      const kind = g.querySelector(".fs-gal-text span");
+      kind.textContent = e.kind;
+      kind.className = /HAPPY/.test(e.kind) ? "fs-happy" : /TRUE/.test(e.kind) ? "fs-true" : "fs-bad";
+      const use = g.querySelector(".fs-gal-use");
+      use.textContent = settings.bg === e.id ? "Current background \u2661" : "Use as background";
+      use.disabled = settings.bg === e.id;
+    };
+    g.querySelector(".fs-gal-prev").onclick = () => { i = (i + ends.length - 1) % ends.length; show(); };
+    g.querySelector(".fs-gal-next").onclick = () => { i = (i + 1) % ends.length; show(); };
+    g.querySelector(".fs-gal-use").onclick = () => { chrome.storage.sync.set({ bg: ends[i].id }); settings.bg = ends[i].id; show(); };
+    show();
+    return g;
+  }
+  /* ---------- Gothic UI helpers ---------- */
+  // mark the left-menu link for the page you're on (LeetCode doesn't)
+  function markActiveNav() {
+    const path = location.pathname;
+    document.querySelectorAll('[class*="_sidebar"] a[href]').forEach((a) => {
+      let p;
+      try { p = new URL(a.href, location.origin).pathname; } catch (e) { return; }
+      const on = p !== "/" && (path === p || path.startsWith(p.endsWith("/") ? p : p + "/"));
+      a.toggleAttribute("data-fs-active", on);
+    });
+  }
+  // the frame overlay needs a positioned card; only touch cards that are static
+  function prepFrames() {
+    if (!settings.enabled || !settings.gothic) return;
+    document.querySelectorAll('[data-fs-glass="panel"], .rounded-lg.shadow-down-01').forEach((c) => {
+      if (!c.dataset.fsPos) {
+        c.dataset.fsPos = "1";
+        if (getComputedStyle(c).position === "static") c.style.position = "relative";
+      }
+    });
+  }
+
+  setInterval(() => { placeCharms(); decorateProfile(); updateSouls(); placePick(); markActiveNav(); prepFrames(); }, 1000);
+
+  // Dev helper: lets a page script ask the extension to reload itself after
+  // its files change (document.dispatchEvent(new Event("fs-dev-reload"))).
+  document.addEventListener("fs-dev-reload", () => {
+    try { chrome.runtime.sendMessage({ type: "fs-reload" }); } catch (e) {}
+  });
+
+  /* ---------- start ---------- */
+  chrome.storage.sync.get(FS_DEFAULTS, (s) => {
+    settings = s;
+    apply();
+    watchVerdicts();
+    startScanner();
+  });
+  chrome.storage.onChanged.addListener((changes) => {
+    for (const k in changes) settings[k] = changes[k].newValue;
+    apply();
+  });
+})();

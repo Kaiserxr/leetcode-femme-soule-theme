@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "Femme Soule Theme for LeetCode",
+  "version": "1.4.0",
+  "description": "A pink-and-black gothic theme for LeetCode, with art backgrounds, a corner mascot and an Accepted celebration.",
+  "permissions": [
+    "storage"
+  ],
+  "icons": {
+    "16": "images/icon16.png",
+    "48": "images/icon48.png",
+    "128": "images/icon128.png"
+  },
+  "action": {
+    "default_title": "Femme Soule Theme",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "images/icon16.png",
+      "48": "images/icon48.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://leetcode.com/*"
+      ],
+      "css": [
+        "theme.css",
+        "stats.css"
+      ],
+      "js": [
+        "backgrounds.js",
+        "content.js",
+        "stats.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "images/*",
+        "images/ach/*"
+      ],
+      "matches": [
+        "https://leetcode.com/*"
+      ]
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}
