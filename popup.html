@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="images/icon48.png" alt="">
+    <div>
+      <img id="logo" class="logo" alt="Drunken Goddess Reflux">
+      <p>Femme Soule theme for LeetCode</p>
+    </div>
+    <label class="switch" title="Theme on/off">
+      <input type="checkbox" id="enabled">
+      <span></span>
+    </label>
+  </header>
+
+  <section>
+    <div class="row-title">
+      <h2>Background</h2>
+      <button id="random" class="chip">🎲 Random each page</button>
+    </div>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section>
+    <h2>Panel see-through <span id="glassval"></span></h2>
+    <input type="range" id="glass" min="0" max="0.95" step="0.05">
+    <p class="hint">Higher = see more of the picture through the problem and code panels</p>
+  </section>
+
+  <section>
+    <h2>Background darkness <span id="dimval"></span></h2>
+    <input type="range" id="dim" min="0" max="0.9" step="0.05">
+  </section>
+
+  <section class="toggles">
+    <label class="big"><input type="checkbox" id="gothic"> <span><b>Gothic UI</b> · game fonts, torn frames, brush buttons<br><small>Off = same theme with LeetCode's normal fonts and boxes</small></span></label>
+    <label><input type="checkbox" id="mascot"> Corner mascot</label>
+    <label><input type="checkbox" id="celebrate"> "Accepted" celebration</label>
+    <label><input type="checkbox" id="stats"> Extra charts on profile pages</label>
+    <label><input type="checkbox" id="stickers"> Bottle charms, Femme's Pick &amp; decorations</label>
+    <label><input type="checkbox" id="souls"> Floating souls</label>
+    <p class="hint">Tip: drag the mascot to move it anywhere.</p>
+  </section>
+
+  <p class="hint">"Ending" backgrounds load from the wikily.gg wiki and need the internet.</p>
+  <footer>Art: Drunken Goddess Reflux (Alliance Arts) · Sena.u · hheliebe · personal use only</footer>
+
+  <script src="backgrounds.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
