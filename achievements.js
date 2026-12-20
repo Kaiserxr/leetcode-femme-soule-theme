@@ -16,7 +16,7 @@ var FS_ACH = [
   { id: "first-toast",       name: "First Toast",       how: "Solve any problem",                                   line: "Cheers, Darling.",                         rank: 1 },
   { id: "engagement-shot",   name: "Engagement Shot",   how: "Accepted on your first submission",                   line: "Not a single drop spilled \u2661",         rank: 3 },
   { id: "lucifabsinthe",     name: "Lucifabsinthe",     how: "Solve a Hard problem",                                line: "Pride looks good on you.",                 rank: 6 },
-  { id: "leviavit",          name: "Leviavit",          how: "Solve a problem fewer than 40% of people get Accepted on", line: "The one everyone else spits out.",   rank: 4 },
+  { id: "leviavit",          name: "Leviavit",          how: "Solve a problem with under 40% acceptance", line: "The one everyone else spits out.",   rank: 4 },
   { id: "satavodka",         name: "Satavodka",         how: "Get Accepted after 5 or more failed submissions",     line: "All that wrath... and you still won.",     rank: 5 },
   { id: "drunken-deception", name: "Drunken Deception", how: "Get Accepted after a Time Limit Exceeded",            line: "Faster this time. Sneaky.",                rank: 4 },
   { id: "pukey",             name: "Pukey",             how: "Get Accepted after a Runtime or Compile Error",       line: "Spat it all out and tried again.",         rank: 3 },

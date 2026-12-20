@@ -232,3 +232,13 @@
 #fs-stats .fs-ach-tile.fs-got img { filter: none; }
 #fs-stats .fs-ach-tile.fs-got b { color: var(--st-ink); }
 #fs-stats .fs-ach-tile.fs-got span { color: #ff9bcb; }
+/* keep the text inside its tile: let it shrink and wrap to two lines */
+#fs-stats .fs-ach-tile { overflow: hidden; }
+#fs-stats .fs-ach-tile > div { flex: 1; min-width: 0; }
+#fs-stats .fs-ach-tile span {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
