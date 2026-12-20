@@ -209,19 +209,50 @@
     { test: /^Output Limit/i,          icon: "pandoras-box", title: "PANDORA'S BOX", line: "Just forget all about it." }
   ];
   let lastCelebrated = 0;
-  function celebrate() {
-    if (!settings.enabled || !settings.celebrate) return;
+  // The cheer shows at once; the achievements you earned slide in under it a
+  // moment later (checking them takes a quick trip to LeetCode).
+  function celebrate(slug) {
+    const work = slug ? FS_ACH_API.onAccepted(slug).catch((e) => { console.warn("[Femme Soule]", e); return []; }) : Promise.resolve([]);
+    if (!settings.enabled || !settings.celebrate) return; // still recorded, just no pop-up
     if (Date.now() - lastCelebrated < 8000) return; // once per submission
     lastCelebrated = Date.now();
+    document.getElementById("fs-cheer")?.remove();
     const pop = document.createElement("div");
     pop.id = "fs-cheer";
     pop.innerHTML = `
       <img alt="" src="${url("images/cheer.webp")}">
       <div class="fs-cheer-text">ACCEPTED \u2661</div>
-      <div class="fs-cheer-ach"><img alt="" src="${url("images/ach/first-toast.png")}"><span><b>First Toast</b> \u00b7 Cheers, Darling.</span></div>`;
+      <div class="fs-cheer-list"></div>`;
     document.body.appendChild(pop);
-    setTimeout(() => pop.classList.add("fs-out"), 3600);
-    setTimeout(() => pop.remove(), 4200);
+    let stay = 3600;
+    const close = () => {
+      setTimeout(() => pop.classList.add("fs-out"), stay);
+      setTimeout(() => pop.remove(), stay + 600);
+    };
+    work.then((got) => {
+      if (!got.length) got = [FS_ACH.find((a) => a.id === "first-toast")];
+      // First Toast comes with every solve, so only show it when it's alone or new
+      const show = got.filter((a) => a.id !== "first-toast" || a.isNew || got.length === 1);
+      const list = pop.querySelector(".fs-cheer-list");
+      show.slice(0, 3).forEach((a, i) => {
+        const row = document.createElement("div");
+        row.className = "fs-cheer-ach" + (a.isNew ? " fs-new" : "");
+        row.style.animationDelay = i * 0.25 + "s";
+        row.innerHTML = `<img alt=""><span><b></b> \u00b7 <i></i></span>`;
+        row.querySelector("img").src = url("images/ach/" + a.id + ".png");
+        row.querySelector("b").textContent = (a.isNew ? "NEW \u00b7 " : "") + a.name;
+        row.querySelector("i").textContent = a.line;
+        list.appendChild(row);
+      });
+      if (show.length > 3) {
+        const more = document.createElement("div");
+        more.className = "fs-cheer-more";
+        more.textContent = `+${show.length - 3} more on your profile`;
+        list.appendChild(more);
+      }
+      stay = 3600 + Math.min(show.length, 3) * 700;
+      close();
+    });
   }
   function verdictToast(verdict) {
     if (!settings.enabled || !settings.celebrate) return;
@@ -270,7 +301,12 @@
       if (!verdict || /pending|judging/i.test(verdict)) { sawOldResultGo = true; return; } // still waiting
       if (!sawOldResultGo) return; // this is the old result, still on screen
       submittedAt = 0; // one verdict per submit, whatever it is
-      if (verdict === "Accepted") celebrate(); else verdictToast(verdict);
+      const slug = problemSlug();
+      if (verdict === "Accepted") celebrate(slug);
+      else {
+        if (slug) FS_ACH_API.onFail(slug, verdict);
+        verdictToast(verdict);
+      }
     }).observe(document.body, { childList: true, subtree: true });
   }
 
@@ -280,6 +316,17 @@
      from the top of the page down. Same page, same bottles, every visit.
      Not on the problem page, where space is tight. */
   function isProblemPage() { return /^\/problems\//.test(location.pathname); }
+  function problemSlug() {
+    const m = location.pathname.match(/^\/problems\/([^/]+)/);
+    return m ? m[1] : null;
+  }
+  // remember when you opened each problem (for the "solved within 10 minutes" achievement)
+  let openedSlug = null;
+  function noteOpened() {
+    const slug = problemSlug();
+    if (slug && slug !== openedSlug) { openedSlug = slug; FS_ACH_API.onOpen(slug); }
+    if (!slug) openedSlug = null;
+  }
   function placeCharms() {
     const off = !settings.enabled || !settings.stickers || isProblemPage();
     if (off) { document.querySelectorAll(".fs-charm").forEach((c) => c.remove()); return; }
@@ -392,6 +439,7 @@
         msg.textContent = `${face.name} \u00b7 from ${pick.topic.name}`;
         go.textContent = `${pick.q.title} (${pick.q.difficulty}) \u2192`;
         go.href = `/problems/${pick.q.titleSlug}/`;
+        chrome.storage.local.set({ fsPickSlug: pick.q.titleSlug }); // for "Goddess Regained"
         go.hidden = false;
         btn.textContent = "Draw again";
       } else {
@@ -505,7 +553,7 @@
     });
   }
 
-  setInterval(() => { placeCharms(); decorateProfile(); updateSouls(); placePick(); markActiveNav(); prepFrames(); }, 1000);
+  setInterval(() => { noteOpened(); placeCharms(); decorateProfile(); updateSouls(); placePick(); markActiveNav(); prepFrames(); }, 1000);
 
   // Dev helper: lets a page script ask the extension to reload itself after
   // its files change (document.dispatchEvent(new Event("fs-dev-reload"))).

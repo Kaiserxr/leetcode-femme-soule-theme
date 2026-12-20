@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Femme Soule Theme for LeetCode",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "A pink-and-black gothic theme for LeetCode, with art backgrounds, a corner mascot and an Accepted celebration.",
   "permissions": [
     "storage"
@@ -30,6 +30,7 @@
       ],
       "js": [
         "backgrounds.js",
+        "achievements.js",
         "content.js",
         "stats.js"
       ],

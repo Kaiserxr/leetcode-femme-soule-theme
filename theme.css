@@ -771,3 +771,12 @@ html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] :not(
 }
 html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] strong > code,
 html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] code strong { font-weight: 600; }
+
+/* ---------- Accepted: achievements earned (stacked under the cheer) ---------- */
+#fs-cheer .fs-cheer-list { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 10px; min-height: 52px; }
+#fs-cheer .fs-cheer-list .fs-cheer-ach { margin-top: 0; opacity: 0; animation: fs-ach-in 0.4s ease-out forwards; }
+#fs-cheer .fs-cheer-ach i { font-style: normal; color: #d8bccd; }
+#fs-cheer .fs-cheer-ach.fs-new { border-color: #fe005b; box-shadow: 0 0 16px rgba(254, 0, 91, 0.55); }
+#fs-cheer .fs-cheer-ach.fs-new b { color: #ff4f8b; }
+#fs-cheer .fs-cheer-more { font: 12px system-ui, sans-serif; color: #f2c6dc; text-shadow: 0 1px 3px #000; }
+@keyframes fs-ach-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
