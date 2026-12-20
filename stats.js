@@ -223,6 +223,9 @@
         needsWorkChart(u.tagProblemCounts, d.tagTotals, d.mySolved, focus), "wide", true));
     }
 
+    // our own achievements: only on your own profile, since they're saved in your browser
+    if (d.mySolved) box.append(card("Femme Soule achievements", achievementsCard(ac.All.count, u.userCalendar.streak), "wide", true));
+
     const contests = (d.userContestRankingHistory || []).filter((h) => h.attended);
     if (contests.length >= 2) box.append(card("Contest rating", ratingChart(contests), "wide"));
 
@@ -505,6 +508,49 @@
   }
   function topRounded(x, y, w, h, r) {
     return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  }
+
+  /* ---- Femme Soule achievements ----
+     Earned ones in full colour with how many times and when you first got
+     them; locked ones greyed out with how to get them. */
+  const ACH_GROUPS = [
+    ["How you solve", 0, 10],
+    ["Your day", 10, 13],
+    ["Femme's advice", 13, 15],
+    ["Streaks", 15, 17],
+    ["Milestones", 17, 22]
+  ];
+  function achievementsCard(solved, bestStreak) {
+    const wrap = el("div", { class: "fs-ach" });
+    wrap.innerHTML = `<div class="fs-st-note">Loading\u2026</div>`;
+    FS_ACH_API.backfill(solved, bestStreak).then((store) => {
+      wrap.innerHTML = "";
+      const got = FS_ACH.filter((a) => store[a.id]).length;
+      const note = el("div", { class: "fs-st-note" });
+      note.innerHTML = `<b>${got} / ${FS_ACH.length}</b> unlocked \u00b7 earned when you get Accepted after pressing Submit. Hover one to see how.`;
+      const bar = el("div", { class: "fs-ach-bar" });
+      bar.innerHTML = `<div style="width:${(got / FS_ACH.length) * 100}%"></div>`;
+      wrap.append(note, bar);
+      const fmt = (t) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+      for (const [label, from, to] of ACH_GROUPS) {
+        const h = el("div", { class: "fs-ach-group" });
+        h.textContent = label;
+        const grid = el("div", { class: "fs-ach-grid" });
+        for (const a of FS_ACH.slice(from, to)) {
+          const st = store[a.id];
+          const t = el("div", { class: "fs-ach-tile" + (st ? " fs-got" : "") });
+          t.innerHTML = `<img alt=""><div><b></b><span></span></div>`;
+          t.querySelector("img").src = chrome.runtime.getURL("images/ach/" + a.id + ".png");
+          t.querySelector("b").textContent = a.name;
+          t.querySelector("span").textContent = !st ? a.how
+            : (a.once ? "" : "\u00d7" + st.n + " \u00b7 ") + (st.first ? "first " + fmt(st.first) : "earned before tracking");
+          t.dataset.tip = st ? `\u201c${a.line}\u201d \u00b7 ${a.how}` : `Locked \u00b7 ${a.how}`;
+          grid.append(t);
+        }
+        wrap.append(h, grid);
+      }
+    });
+    return wrap;
   }
 
   function tile(big, label, tip) {
