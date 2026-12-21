@@ -852,3 +852,7 @@ html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] pre *
   font-variant-ligatures: none !important;
   font-feature-settings: "liga" 0, "calt" 0 !important;
 }
+
+/* LeetCode makes every <img> a block, which ignores text-align: centre the
+   cheer picture over the ACCEPTED text and the achievement rows */
+#fs-cheer > img { display: block; margin: 0 auto; }
