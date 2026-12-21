@@ -814,7 +814,7 @@ html[data-fs="on"] .cm-editor .cm-gutters {
 html[data-fs="on"] .flexlayout__tab:has(.z-modal) {
   backdrop-filter: none !important;
 }
-html[data-fs="on"] .z-modal[data-fs-glass] {
+html[data-fs="on"] .z-modal.fixed[data-fs-glass] {
   background-color: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
