@@ -14,7 +14,7 @@
 var FS_ACH = [
   // ---- how you solved it ----
   { id: "first-toast",       name: "First Toast",       how: "Solve any problem",                                   line: "Cheers, Darling.",                         rank: 1 },
-  { id: "engagement-shot",   name: "Engagement Shot",   how: "Accepted on your first submission",                   line: "Not a single drop spilled \u2661",         rank: 3 },
+  { id: "engagement-shot",   name: "Engagement Shot",   how: "One-shot it: no failed submission on that problem, ever",                   line: "Not a single drop spilled \u2661",         rank: 3 },
   { id: "lucifabsinthe",     name: "Lucifabsinthe",     how: "Solve a Hard problem",                                line: "Pride looks good on you.",                 rank: 6 },
   { id: "leviavit",          name: "Leviavit",          how: "Solve a problem with under 40% acceptance", line: "The one everyone else spits out.",   rank: 4 },
   { id: "satavodka",         name: "Satavodka",         how: "Get Accepted after 5 or more failed submissions",     line: "All that wrath... and you still won.",     rank: 5 },
@@ -112,9 +112,12 @@ var FS_ACH_API = (function () {
     const list = j.data && j.data.questionSubmissionList && j.data.questionSubmissionList.submissions;
     if (!list) return null;
     const subs = list.slice().sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
-    const t = { fails: 0, tle: false, err: false, acId: null };
+    const t = { fails: 0, tle: false, err: false, acId: null, everFailed: false };
     // skip the Accepted you just got (if LeetCode has it listed already)
     if (subs[0] && subs[0].statusDisplay === "Accepted" && now / 1000 - Number(subs[0].timestamp) < 300) t.acId = Number(subs.shift().id);
+    // Engagement Shot is a true one-shot: any failed submission on this
+    // problem, ever, rules it out for good
+    t.everFailed = subs.some((x) => x.statusDisplay !== "Accepted");
     for (const x of subs) {
       if (x.statusDisplay === "Accepted") break; // your previous solve: older attempts don't count
       t.fails++;
@@ -148,7 +151,7 @@ var FS_ACH_API = (function () {
     const earned = ["first-toast"];
 
     // how you solved it
-    if (!tries.fails) earned.push("engagement-shot");
+    if (!tries.fails && !(remote && remote.everFailed)) earned.push("engagement-shot");
     if (tries.fails >= 5) earned.push("satavodka");
     if (tries.tle) earned.push("drunken-deception");
     if (tries.err) earned.push("pukey");
