@@ -98,6 +98,15 @@
     el.setAttribute("data-fs-glass", "popup");
     return true;
   }
+  // A full-screen fixed layer above the page (the dimmed backdrop of a dialog)
+  function overlayOf(el) {
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (getComputedStyle(a).position !== "fixed") continue;
+      const r = a.getBoundingClientRect();
+      return r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9 ? a : null;
+    }
+    return null;
+  }
   function tag(el) {
     if (tagFloating(el)) return;
     if (el.hasAttribute("data-fs-glass") || el.closest(".monaco-editor, .cm-editor, #fs-mascot, #fs-stats, #fs-cheer")) return;
@@ -115,10 +124,11 @@
       }
     }
     // the box of a LeetCode dialog (spoiler warning, Reset code...) is solid
-    const modal = el.closest(".z-modal");
+    const modal = el.closest('.z-modal, [role="dialog"], [role="alertdialog"]') || overlayOf(el);
     if (modal && getComputedStyle(el).position !== "fixed" && el.offsetWidth >= 220 && el.offsetHeight >= 100 && !el.matches("button, a") &&
         !(el.parentElement && el.parentElement.closest('[data-fs-glass="popup"]'))) {
       el.setAttribute("data-fs-glass", "popup");
+      el.setAttribute("data-fs-dialog", "");
       return;
     }
     const big = r.width * r.height > innerWidth * innerHeight * 0.5;
