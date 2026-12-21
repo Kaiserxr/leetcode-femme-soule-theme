@@ -842,3 +842,13 @@ html[data-fs="on"] .activeItem[class*="bg-sd-primary"] {
 html[data-fs="on"] .activeItem[class*="bg-sd-primary"] *:not([class*="text-sd-easy"]):not([class*="text-sd-medium"]):not([class*="text-sd-hard"]) {
   color: #fff !important;
 }
+
+/* JetBrains Mono joins things like "**", "***" and "*-" into ligatures that
+   sit at a different height than a single "*", so masks like "***-***-XXXX"
+   bounce up and down. Plain characters only in problem text. */
+html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] code,
+html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] pre,
+html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] pre * {
+  font-variant-ligatures: none !important;
+  font-feature-settings: "liga" 0, "calt" 0 !important;
+}
