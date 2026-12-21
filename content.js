@@ -104,6 +104,16 @@
     if (!isSolidGray(el)) return;
     const r = el.getBoundingClientRect();
     if (r.width < 48 || r.height < 32) return; // icons, badges, small switches and dividers stay as they are
+    // hover bubbles (like the runtime chart's "x% of solutions used...") sit in
+    // a floating wrapper of the same size: keep them solid like pop-ups
+    const p = el.parentElement;
+    if (p && r.width < 500 && r.height < 200 && getComputedStyle(p).position === "absolute") {
+      const pr = p.getBoundingClientRect();
+      if (Math.abs(pr.width - r.width) < 4 && Math.abs(pr.height - r.height) < 4) {
+        el.setAttribute("data-fs-glass", "popup");
+        return;
+      }
+    }
     const big = r.width * r.height > innerWidth * innerHeight * 0.5;
     const inPanel = el.parentElement && el.parentElement.closest('[data-fs-glass="panel"], [data-fs-sheet], .flexlayout__tab');
     el.setAttribute("data-fs-glass", big ? "clear" : inPanel ? "inner" : "panel");
