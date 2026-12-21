@@ -827,30 +827,22 @@ html[data-fs="on"] .z-modal [role="dialog"] {
 }
 
 /* ---------- hover bubbles (chart tooltips) ----------
-   Solid dark box; in Gothic UI, a black version of the sidebar's brush stroke. */
+   Solid dark box; in Gothic UI, the same torn frame as the other pop-ups. */
 html[data-fs="on"] [data-fs-glass="bubble"] {
-  background-color: rgba(24, 10, 26, 0.97) !important;
+  background-color: rgba(30, 12, 32, 0.97) !important;
   border: 1px solid var(--fs-line) !important;
   color: #fff !important;
 }
 html[data-fs="on"][data-fs-gothic] [data-fs-glass="bubble"] {
-  background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
-  isolation: isolate;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5) !important;
 }
-html[data-fs="on"][data-fs-gothic] [data-fs-glass="bubble"]::before {
+html[data-fs="on"][data-fs-gothic] [data-fs-glass="bubble"]::after {
   content: "";
   position: absolute;
-  inset: -5px -12px;
-  z-index: -1;
-  background: var(--fs-ui-brush-grey) center / 100% 100% no-repeat;
-  filter: brightness(0.13) drop-shadow(0 3px 8px rgba(254, 0, 91, 0.35));
+  inset: -2px;
+  border: 7px solid transparent;
+  border-image: var(--fs-ui-dialog) 30 / 7px / 0 stretch;
   pointer-events: none;
-}
-html[data-fs="on"][data-fs-gothic] [data-fs-glass="bubble"],
-html[data-fs="on"][data-fs-gothic] [data-fs-glass="bubble"] * {
-  font-family: var(--fs-f-ui) !important;
-  letter-spacing: 0.03em;
 }
