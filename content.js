@@ -105,12 +105,12 @@
     const r = el.getBoundingClientRect();
     if (r.width < 48 || r.height < 32) return; // icons, badges, small switches and dividers stay as they are
     // hover bubbles (like the runtime chart's "x% of solutions used...") sit in
-    // a floating wrapper of the same size: keep them solid like pop-ups
+    // a floating wrapper of the same size: solid, and a black brush stroke in Gothic UI
     const p = el.parentElement;
     if (p && r.width < 500 && r.height < 200 && getComputedStyle(p).position === "absolute") {
       const pr = p.getBoundingClientRect();
       if (Math.abs(pr.width - r.width) < 4 && Math.abs(pr.height - r.height) < 4) {
-        el.setAttribute("data-fs-glass", "popup");
+        el.setAttribute("data-fs-glass", "bubble");
         return;
       }
     }
