@@ -23,10 +23,10 @@ var FS_ACH = [
   { id: "astaquila",         name: "Astaquila",         how: "Solve a problem within 10 minutes of opening it",     line: "Down in one!",                             rank: 4 },
   { id: "asmoretto",         name: "Asmoretto",         how: "Solve the Daily Challenge",                           line: "Same time tomorrow, Darling?",             rank: 3 },
   { id: "hellspirytus",      name: "Hellspirytus",      how: "Get Accepted between midnight and 5 AM",              line: "Last call was hours ago...",               rank: 3 },
+  { id: "belphemead",        name: "Belphemead",        how: "Get Accepted with a runtime slower than 90% of people", line: "Why rush? It got there, didn't it?",       rank: 4 },
   // ---- your day ----
   { id: "mammotreau",        name: "Mammotreau",        how: "Solve 3 different problems in one day",               line: "Greedy, aren't we?",                       rank: 4, daily: true },
   { id: "beelzebourbon",     name: "Beelzebourbon",     how: "Solve 5 different problems in one day",               line: "Another round! Another round!",            rank: 6, daily: true },
-  { id: "belphemead",        name: "Belphemead",        how: "Come back and solve one after 7+ days away",          line: "Had a nice long nap?",                     rank: 4 },
   // ---- Femme's advice ----
   { id: "goddess-fragment",  name: "Goddess Fragment",  how: "Solve a problem from one of your top 5 Needs work topics", line: "Working on your weak spots? Cute.",  rank: 4 },
   { id: "goddess-regained",  name: "Goddess Regained",  how: "Solve a problem Femme's Pick drew for you",           line: "I chose well, didn't I?",                  rank: 6 },
@@ -107,14 +107,14 @@ var FS_ACH_API = (function () {
   // pop-up didn't see a verdict). Returns null if LeetCode doesn't answer.
   async function triesFromLeetCode(slug, now) {
     const j = await gql(`query fsAchSubs($s: String!) {
-      questionSubmissionList(offset: 0, limit: 40, questionSlug: $s) { submissions { statusDisplay timestamp } }
+      questionSubmissionList(offset: 0, limit: 40, questionSlug: $s) { submissions { id statusDisplay timestamp } }
     }`, { s: slug });
     const list = j.data && j.data.questionSubmissionList && j.data.questionSubmissionList.submissions;
     if (!list) return null;
     const subs = list.slice().sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
+    const t = { fails: 0, tle: false, err: false, acId: null };
     // skip the Accepted you just got (if LeetCode has it listed already)
-    if (subs[0] && subs[0].statusDisplay === "Accepted" && now / 1000 - Number(subs[0].timestamp) < 300) subs.shift();
-    const t = { fails: 0, tle: false, err: false };
+    if (subs[0] && subs[0].statusDisplay === "Accepted" && now / 1000 - Number(subs[0].timestamp) < 300) t.acId = Number(subs.shift().id);
     for (const x of subs) {
       if (x.statusDisplay === "Accepted") break; // your previous solve: older attempts don't count
       t.fails++;
@@ -122,6 +122,18 @@ var FS_ACH_API = (function () {
       if (/^(Runtime|Compile) Error/i.test(x.statusDisplay)) t.err = true;
     }
     return t;
+  }
+
+  // How your runtime compares (the "beats X%" number). LeetCode can take a
+  // moment to work it out, so ask twice.
+  async function runtimePercentile(id) {
+    for (let i = 0; i < 2; i++) {
+      const j = await gql(`query fsAchRt($id: Int!) { submissionDetails(submissionId: $id) { runtimePercentile } }`, { id });
+      const p = j.data && j.data.submissionDetails && j.data.submissionDetails.runtimePercentile;
+      if (typeof p === "number") return p;
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+    return null;
   }
 
   async function onAccepted(slug) {
@@ -141,6 +153,11 @@ var FS_ACH_API = (function () {
     if (tries.tle) earned.push("drunken-deception");
     if (tries.err) earned.push("pukey");
     if (tries.opened && now - tries.opened <= 10 * 60 * 1000) earned.push("astaquila");
+    // lazy but Accepted: slower than 90% of people (LeetCode's "beats X%")
+    if (remote && remote.acId) {
+      const pct = await runtimePercentile(remote.acId).catch(() => null);
+      if (pct !== null && pct < 10) earned.push("belphemead");
+    }
     const hour = new Date().getHours();
     if (hour < 5) earned.push("hellspirytus");
     note(slug, (n) => { n.fails = 0; n.tle = false; n.err = false; });
@@ -194,9 +211,6 @@ var FS_ACH_API = (function () {
           let streak = 0;
           for (let d = t; days.has(d); d--) streak++;
           for (const a of FS_ACH) if (a.streak && streak >= a.streak) earned.push(a.id);
-          const before = [...days].filter((d) => d < t);
-          const lastActive = before.length ? Math.max(...before) : null;
-          if (lastActive !== null && t - lastActive >= 7) earned.push("belphemead");
           const all = mu.submitStatsGlobal.acSubmissionNum.find((x) => x.difficulty === "All");
           const solved = all ? all.count : 0;
           for (const a of FS_ACH) if (a.solved && solved >= a.solved) earned.push(a.id);

@@ -514,8 +514,8 @@
      Earned ones in full colour with how many times and when you first got
      them; locked ones greyed out with how to get them. */
   const ACH_GROUPS = [
-    ["How you solve", 0, 10],
-    ["Your day", 10, 13],
+    ["How you solve", 0, 11],
+    ["Your day", 11, 13],
     ["Femme's advice", 13, 15],
     ["Streaks", 15, 17],
     ["Milestones", 17, 22]
