@@ -814,11 +814,6 @@ html[data-fs="on"] .cm-editor .cm-gutters {
 html[data-fs="on"] .flexlayout__tab:has(.z-modal) {
   backdrop-filter: none !important;
 }
-html[data-fs="on"] .z-modal.fixed[data-fs-glass] {
-  background-color: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
 html[data-fs="on"] .z-modal .inline-block.transform,
 html[data-fs="on"] .z-modal [role="dialog"] {
   background-color: rgba(30, 12, 32, 0.97) !important;
@@ -838,4 +833,12 @@ html[data-fs="on"][data-fs-gothic] [data-fs-glass="popup"][data-fs-dialog]::afte
   border-image: var(--fs-ui-dialog) 30 / 10px / 0 stretch;
   pointer-events: none;
   z-index: 1;
+}
+
+/* the current problem in LeetCode's quest/problem-list drawer: pink, not white */
+html[data-fs="on"] .activeItem[class*="bg-sd-primary"] {
+  background-color: rgba(254, 0, 91, 0.82) !important;
+}
+html[data-fs="on"] .activeItem[class*="bg-sd-primary"] *:not([class*="text-sd-easy"]):not([class*="text-sd-medium"]):not([class*="text-sd-hard"]) {
+  color: #fff !important;
 }

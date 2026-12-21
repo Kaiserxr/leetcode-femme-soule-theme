@@ -89,7 +89,7 @@
     if (!floating) return false;
     // full-screen wrappers behind a dialog (the dimmed backdrop) stay as they are;
     // the dialog box inside them is styled by theme.css
-    if (/(^|\s)inset-0(\s|$)/.test(el.className) || el.classList.contains("z-modal")) return false;
+    if ((/(^|\s)inset-0(\s|$)/.test(el.className) || el.classList.contains("z-modal")) && isFullScreen(el)) return false;
     const r = el.getBoundingClientRect();
     if (r.width < 60 || r.height < 30) return false;                 // tiny badges
     if (r.top <= 8 && r.height < 90) return false;                    // top bars (nav, icon strip)
@@ -98,23 +98,54 @@
     el.setAttribute("data-fs-glass", "popup");
     return true;
   }
-  // A full-screen fixed layer above the page (the dimmed backdrop of a dialog)
-  function overlayOf(el) {
-    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+  // The nearest fixed layer an element sits in (itself included): pop-ups,
+  // drawers, dialogs and their backdrops. Top bars don't count.
+  function fixedLayer(el) {
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
       if (getComputedStyle(a).position !== "fixed") continue;
       const r = a.getBoundingClientRect();
-      return r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9 ? a : null;
+      return r.top <= 8 && r.height < 90 ? null : a;
     }
     return null;
   }
+  const isFullScreen = (a) => {
+    const r = a.getBoundingClientRect();
+    return r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9;
+  };
+
+  /* The one rule: boxes that are part of the page are see-through; anything
+     floating above the page (pop-ups, drawers, dialogs, menus, bubbles) is
+     solid. Labels are checked again on later scans, because a drawer or
+     dialog can be caught half-built (still empty or sliding in). */
   function tag(el) {
     if (tagFloating(el)) return;
-    if (el.hasAttribute("data-fs-glass") || el.closest(".monaco-editor, .cm-editor, #fs-mascot, #fs-stats, #fs-cheer")) return;
-    if (!isSolidGray(el)) return;
+    if (el.closest(".monaco-editor, .cm-editor, #fs-mascot, #fs-stats, #fs-cheer, #fs-tip, #fs-pick, #fs-souls")) return;
+    const cur = el.getAttribute("data-fs-glass");
+    if (cur === "popup") return;
+    if (!cur) {
+      if (!isSolidGray(el)) return;
+      const r0 = el.getBoundingClientRect();
+      if (r0.width < 48 || r0.height < 32) return; // icons, badges, small switches and dividers stay as they are
+    }
+
+    // inside a floating layer: the outermost box is the solid pop-up, boxes
+    // inside it are subtle inner boxes (buttons get no frame)
+    const layer = fixedLayer(el);
+    if (layer && !(el === layer && isFullScreen(el))) {
+      const inPopup = el.parentElement && el.parentElement.closest('[data-fs-glass="popup"]');
+      if (inPopup && layer.contains(inPopup)) {
+        el.setAttribute("data-fs-glass", "inner");
+      } else if (!el.matches("button, a")) {
+        el.setAttribute("data-fs-glass", "popup");
+        if (el.offsetWidth >= 220 && el.offsetHeight >= 100) el.setAttribute("data-fs-dialog", "");
+      }
+      return;
+    }
+    if (cur) return; // page boxes keep their label
+
     const r = el.getBoundingClientRect();
-    if (r.width < 48 || r.height < 32) return; // icons, badges, small switches and dividers stay as they are
     // hover bubbles (like the runtime chart's "x% of solutions used...") sit in
-    // a floating wrapper of the same size: keep them solid like pop-ups
+    // an absolute wrapper of the same size: solid like pop-ups
     const p = el.parentElement;
     if (p && r.width < 500 && r.height < 200 && getComputedStyle(p).position === "absolute") {
       const pr = p.getBoundingClientRect();
@@ -123,16 +154,16 @@
         return;
       }
     }
-    // the box of a LeetCode dialog (spoiler warning, Reset code...) is solid
-    const modal = el.closest('.z-modal, [role="dialog"], [role="alertdialog"]') || overlayOf(el);
-    if (modal && getComputedStyle(el).position !== "fixed" && el.offsetWidth >= 220 && el.offsetHeight >= 100 && !el.matches("button, a") &&
-        !(el.parentElement && el.parentElement.closest('[data-fs-glass="popup"]'))) {
+    // dialogs that aren't in a fixed layer (rare): marked by role
+    const modal = el.closest('[role="dialog"], [role="alertdialog"]');
+    if (modal && el.offsetWidth >= 220 && el.offsetHeight >= 100 && !el.matches("button, a") &&
+        !(p && p.closest('[data-fs-glass="popup"]'))) {
       el.setAttribute("data-fs-glass", "popup");
       el.setAttribute("data-fs-dialog", "");
       return;
     }
     const big = r.width * r.height > innerWidth * innerHeight * 0.5;
-    const inPanel = el.parentElement && el.parentElement.closest('[data-fs-glass="panel"], [data-fs-glass="popup"], [data-fs-sheet], .flexlayout__tab');
+    const inPanel = p && p.closest('[data-fs-glass="panel"], [data-fs-glass="popup"], [data-fs-sheet], .flexlayout__tab');
     el.setAttribute("data-fs-glass", big ? "clear" : inPanel ? "inner" : "panel");
   }
   let scanQueued = false;
