@@ -825,3 +825,17 @@ html[data-fs="on"] .z-modal [role="dialog"] {
   border: 1px solid var(--fs-line) !important;
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6) !important;
 }
+/* dialogs keep the torn frame in Gothic UI, now on a solid box */
+html[data-fs="on"][data-fs-gothic] .z-modal [data-fs-glass="popup"] {
+  border-radius: 0 !important;
+  border-color: transparent !important;
+}
+html[data-fs="on"][data-fs-gothic] .z-modal [data-fs-glass="popup"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 10px solid transparent;
+  border-image: var(--fs-ui-dialog) 30 / 10px / 0 stretch;
+  pointer-events: none;
+  z-index: 1;
+}

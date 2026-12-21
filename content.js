@@ -114,6 +114,12 @@
         return;
       }
     }
+    // the box of a LeetCode dialog (spoiler warning, Reset code...) is solid
+    const modal = el.closest(".z-modal");
+    if (modal && modal !== el && !(el.parentElement && el.parentElement.closest('[data-fs-glass="popup"]'))) {
+      el.setAttribute("data-fs-glass", "popup");
+      return;
+    }
     const big = r.width * r.height > innerWidth * innerHeight * 0.5;
     const inPanel = el.parentElement && el.parentElement.closest('[data-fs-glass="panel"], [data-fs-sheet], .flexlayout__tab');
     el.setAttribute("data-fs-glass", big ? "clear" : inPanel ? "inner" : "panel");
