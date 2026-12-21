@@ -135,11 +135,24 @@
       pending.clear();
     }, 40);
   }
+  function scanNow(n) {
+    if (!n.isConnected) return;
+    tag(n);
+    n.querySelectorAll("div, section, aside, nav, header, main, ul, li, a, button, span").forEach(tag);
+  }
   function startScanner() {
     if (!document.body) { document.addEventListener("DOMContentLoaded", startScanner, { once: true }); return; }
     queueScan(document.body);
+    // Small new things (hover bubbles, menus, tooltips) are styled right away,
+    // before the browser paints them, so they never flash LeetCode's grey.
+    // Big new chunks of page wait for the batched scan.
     new MutationObserver((muts) => {
-      for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) queueScan(n);
+      if (!settings.enabled) return;
+      for (const m of muts) for (const n of m.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        if (n.getElementsByTagName("*").length < 60) scanNow(n);
+        else queueScan(n);
+      }
     }).observe(document.body, { childList: true, subtree: true });
     // a slow full pass catches boxes that changed colour without being re-added
     setInterval(() => queueScan(document.body), 5000);
