@@ -25,20 +25,31 @@
     }
   });
 
-  setInterval(check, 1000);
+  setInterval(check, 250);
 
+  // Start fetching as soon as you're on a profile, while LeetCode is still
+  // building the page; draw once the spot for our charts exists.
+  let pending = null; // { user, promise }
+  let failedAt = 0;
   function check() {
     const m = location.pathname.match(/^\/u\/([^/]+)\/?$/);
     if (!enabled || !m || busy) return;
     const user = decodeURIComponent(m[1]);
     if (shownFor === user && document.getElementById("fs-stats")) return;
+    if (Date.now() - failedAt < 10000) return; // after an error, wait a bit before retrying
+    if (!pending || pending.user !== user) {
+      const promise = load(user);
+      promise.catch((e) => console.warn("[Femme Soule] stats failed:", e));
+      pending = { user, promise };
+    }
     const anchor = findAnchor();
     if (!anchor) return; // page still loading
     busy = true;
-    load(user)
+    const job = pending;
+    job.promise
       .then((data) => { draw(data, anchor); shownFor = user; })
-      .catch((e) => console.warn("[Femme Soule] stats failed:", e))
-      .finally(() => { busy = false; });
+      .catch(() => { pending = null; failedAt = Date.now(); })
+      .finally(() => { busy = false; if (pending === job) pending = null; });
   }
 
   // The card that says "N submissions in the past year"
@@ -126,39 +137,53 @@
 
     const key = "solvedTags2_" + st.username;
     const cached = await new Promise((r) => chrome.storage.local.get({ [key]: null }, (o) => r(o[key])));
-    if (cached && Date.now() - cached.t < 30 * 60 * 1000) return cached.data;
+    const age = cached ? Date.now() - cached.t : Infinity;
+    if (age < 30 * 60 * 1000) return cached.data;               // fresh: use it
+    if (age < 7 * 86400 * 1000) {                               // a bit old: show it now,
+      fetchSolved(key).catch((e) => console.warn("[Femme Soule] refresh:", e)); // refresh for next time
+      return cached.data;
+    }
+    return fetchSolved(key);                                    // nothing saved: wait for it
+  }
 
+  // Your whole solved list. The first page says how many there are; the rest
+  // are fetched all at once (one by one took ~4 s for 400 problems).
+  async function fetchSolved(key) {
     const Q = `query fsSolved($f: UserProgressQuestionListInput) {
       userProgressQuestionList(filters: $f) {
         totalNum
         questions { titleSlug difficulty lastSubmittedAt numSubmitted topicTags { slug } }
       }
     }`;
+    const PAGE = 100;
+    const page = (skip) => gql(Q, { f: { skip, limit: PAGE, questionStatus: "SOLVED" } }).then((j) => {
+      const list = j.data && j.data.userProgressQuestionList;
+      if (!list) throw new Error("solved list unavailable");
+      return list;
+    });
+    const first = await page(0);
+    const total = Math.min(first.totalNum, 5000);
+    const rest = [];
+    for (let skip = PAGE; skip < total; skip += PAGE) rest.push(page(skip));
+    const pages = [first, ...(await Promise.all(rest))];
+
     const counts = {}, topics = {};
     const now = Date.now();
-    let skip = 0, total = Infinity, seen = 0;
-    const PAGE = 50;
-    while (skip < total && skip < 5000) {
-      const j = await gql(Q, { f: { skip, limit: PAGE, questionStatus: "SOLVED" } });
-      const list = j.data && j.data.userProgressQuestionList;
-      if (!list) return null;
-      total = list.totalNum;
-      if (!list.questions.length) break;
-      for (const q of list.questions) {
-        const { v, t } = problemValue(q, now);
-        const d = (q.difficulty || "EASY")[0].toLowerCase(); // e / m / h
-        for (const tag of q.topicTags) {
-          counts[tag.slug] = (counts[tag.slug] || 0) + 1;
-          const o = topics[tag.slug] || (topics[tag.slug] = { S: 0, e: 0, m: 0, h: 0, last: 0 });
-          o.S += v;
-          o[d] = (o[d] || 0) + 1;
-          if (t > o.last) o.last = t;
-        }
+    const seenSlugs = new Set();
+    for (const list of pages) for (const q of list.questions) {
+      if (seenSlugs.has(q.titleSlug)) continue; // pages can overlap if you solve one mid-fetch
+      seenSlugs.add(q.titleSlug);
+      const { v, t } = problemValue(q, now);
+      const d = (q.difficulty || "EASY")[0].toLowerCase(); // e / m / h
+      for (const tag of q.topicTags) {
+        counts[tag.slug] = (counts[tag.slug] || 0) + 1;
+        const o = topics[tag.slug] || (topics[tag.slug] = { S: 0, e: 0, m: 0, h: 0, last: 0 });
+        o.S += v;
+        o[d] = (o[d] || 0) + 1;
+        if (t > o.last) o.last = t;
       }
-      seen += list.questions.length;
-      skip += PAGE;
     }
-    const data = { counts, topics, solved: seen };
+    const data = { counts, topics, solved: seenSlugs.size };
     chrome.storage.local.set({ [key]: { t: Date.now(), data } });
     return data;
   }
