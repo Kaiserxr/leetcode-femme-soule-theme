@@ -102,9 +102,37 @@ var FS_ACH_API = (function () {
     return new Set(Object.keys(cal).map((s) => Math.floor(Number(s) / 86400)));
   }
 
+  // What went wrong since your previous Accepted on this problem, straight
+  // from LeetCode's submission history (so nothing is missed, even if the
+  // pop-up didn't see a verdict). Returns null if LeetCode doesn't answer.
+  async function triesFromLeetCode(slug, now) {
+    const j = await gql(`query fsAchSubs($s: String!) {
+      questionSubmissionList(offset: 0, limit: 40, questionSlug: $s) { submissions { statusDisplay timestamp } }
+    }`, { s: slug });
+    const list = j.data && j.data.questionSubmissionList && j.data.questionSubmissionList.submissions;
+    if (!list) return null;
+    const subs = list.slice().sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
+    // skip the Accepted you just got (if LeetCode has it listed already)
+    if (subs[0] && subs[0].statusDisplay === "Accepted" && now / 1000 - Number(subs[0].timestamp) < 300) subs.shift();
+    const t = { fails: 0, tle: false, err: false };
+    for (const x of subs) {
+      if (x.statusDisplay === "Accepted") break; // your previous solve: older attempts don't count
+      t.fails++;
+      if (/^Time Limit/i.test(x.statusDisplay)) t.tle = true;
+      if (/^(Runtime|Compile) Error/i.test(x.statusDisplay)) t.err = true;
+    }
+    return t;
+  }
+
   async function onAccepted(slug) {
     const now = Date.now();
     const tries = await note(slug, () => {});
+    const remote = await triesFromLeetCode(slug, now).catch(() => null);
+    if (remote) {
+      tries.fails = Math.max(tries.fails || 0, remote.fails);
+      tries.tle = tries.tle || remote.tle;
+      tries.err = tries.err || remote.err;
+    }
     const earned = ["first-toast"];
 
     // how you solved it
