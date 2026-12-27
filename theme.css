@@ -178,16 +178,12 @@ html[data-fs="on"] [data-e2e-locator="console-submit-button"] {
   color: #fff !important;
   box-shadow: 0 0 14px rgba(232, 64, 159, 0.45);
 }
-/* Run is a clear secondary button (pink outline), not a greyed-out smudge */
+/* Run: Submit's quieter partner. A plum chip with a pink play icon */
 html[data-fs="on"] [data-e2e-locator="console-run-button"] {
-  background: rgba(20, 8, 22, 0.55) !important;
-  border: 1.5px solid var(--fs-pink) !important;
-  border-radius: 6px !important;
+  background: linear-gradient(135deg, rgba(255, 79, 139, 0.22), rgba(176, 56, 156, 0.22)) !important;
   color: var(--fs-text) !important;
 }
-html[data-fs="on"] [data-e2e-locator="console-run-button"] svg { color: var(--fs-text) !important; fill: currentColor !important; }
-html[data-fs="on"] [data-e2e-locator="console-run-button"] > div { color: var(--fs-text) !important; }
-html[data-fs="on"] [data-e2e-locator="console-run-button"]:hover { background: rgba(255, 79, 139, 0.16) !important; }
+html[data-fs="on"] [data-e2e-locator="console-run-button"] svg { color: var(--fs-pink) !important; }
 
 /* Verdict colours */
 html[data-fs="on"] [data-e2e-locator="submission-result"] {
@@ -656,7 +652,21 @@ html[data-fs="on"][data-fs-gothic] .fs-gallery .fs-gal-use {
   padding-left: 18px !important;
   padding-right: 18px !important;
 }
-html[data-fs="on"][data-fs-gothic] [data-e2e-locator="console-run-button"] { border-radius: 0 !important; }
+/* Gothic: the game's grey brush stroke, like the Problems and streak
+   buttons, with a hot-pink play mark so it never reads as disabled */
+html[data-fs="on"][data-fs-gothic] [data-e2e-locator="console-run-button"] {
+  background: var(--fs-ui-brush-grey) center / 100% 100% no-repeat !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding-left: 14px !important;
+  padding-right: 14px !important;
+  transition: filter 0.15s, transform 0.15s;
+}
+html[data-fs="on"][data-fs-gothic] [data-e2e-locator="console-run-button"] svg {
+  color: var(--fs-hot) !important;
+  filter: drop-shadow(0 0 2px rgba(254, 0, 91, 0.55));
+}
+html[data-fs="on"][data-fs-gothic] [data-e2e-locator="console-run-button"]:hover { filter: brightness(1.12); transform: rotate(-2deg); }
 html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-more:hover,
 html[data-fs="on"][data-fs-gothic] #fs-pick .fs-pick-draw:hover,
 html[data-fs="on"][data-fs-gothic] .fs-gallery .fs-gal-use:hover:not(:disabled) { filter: brightness(1.15); }

@@ -595,7 +595,7 @@
       setBody(ctx.recCard, recordsView(h, ctx));
       setBody(ctx.ftCard, firstTryView(h));
       setBody(ctx.whenCard, heatmapView(h));
-      ctx.whenCard.querySelector(".fs-st-title").textContent = "When you get Accepted \u00b7 day \u00d7 hour";
+      ctx.whenCard.querySelector(".fs-st-title").textContent = "When you get Accepted";
     });
     fill();
     let t = 0;
@@ -684,39 +684,61 @@
     return wrap;
   }
 
+  // Accepted by day and time of day. Four parts of the day instead of 24
+  // hours, so a pattern jumps out. Night runs 9 PM to 5 AM, and a 2 AM solve
+  // counts as the night before (Monday 2 AM = Sunday night).
+  const PARTS = [
+    { name: "Morning", hours: "5 AM\u2013noon", from: 5, to: 12 },
+    { name: "Afternoon", hours: "12\u20135 PM", from: 12, to: 17 },
+    { name: "Evening", hours: "5\u20139 PM", from: 17, to: 21 },
+    { name: "Night", hours: "9 PM\u20135 AM", from: 21, to: 29 },
+  ];
+  const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   function heatmapView(h) {
-    const grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
+    const grid = Array.from({ length: 7 }, () => [0, 0, 0, 0]);
     for (const sl in h.problems) for (const [t, c] of h.problems[sl].subs) {
       if (c !== "A") continue;
       const d = new Date(t * 1000);
-      grid[(d.getDay() + 6) % 7][d.getHours()]++;
+      let hr = d.getHours(), day = (d.getDay() + 6) % 7;
+      if (hr < 5) { hr += 24; day = (day + 6) % 7; } // after midnight = the night before
+      grid[day][PARTS.findIndex((p) => hr >= p.from && hr < p.to)]++;
     }
+    const total = grid.flat().reduce((a, b) => a + b, 0);
     const max = Math.max(1, ...grid.flat());
-    const W = 300, H = 190, P = { l: 30, r: 4, t: 6, b: 20 };
-    const cw = (W - P.l - P.r) / 24, ch = (H - P.t - P.b) / 7;
-    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "fs-st-svg fs-heat", role: "img" });
-    let peak = [0, 0, 0], total = 0;
-    grid.forEach((row, di) => row.forEach((n, hr) => { total += n; if (n > peak[0]) peak = [n, di, hr]; }));
-    svg.setAttribute("aria-label", `Heatmap of ${total} Accepted submissions by day and hour. Busiest: ${DAYS[peak[1]]} ${new Date(2020, 0, 1, peak[2]).toLocaleTimeString(undefined, { hour: "numeric" })}, ${peak[0]} Accepted.`);
-    grid.forEach((row, di) => {
-      svg.append(svgText(P.l - 4, P.t + di * ch + ch / 2 + 3, DAYS[di], "end"));
-      row.forEach((n, hr) => {
-        const r = svgEl("rect", { x: P.l + hr * cw + 0.6, y: P.t + di * ch + 0.6, width: cw - 1.2, height: ch - 1.2, rx: 1.5,
-          fill: n ? `rgba(255, 79, 139, ${0.22 + 0.78 * (n / max)})` : "rgba(255,255,255,0.025)",
-          stroke: n ? "none" : "rgba(255,255,255,0.09)", "stroke-width": 0.6 });
-        const label = new Date(2020, 0, 1, hr).toLocaleTimeString(undefined, { hour: "numeric" });
-        r.dataset.tip = `${DAYS[di]} ${label}: ${n} Accepted`;
-        svg.append(r);
+    const colTot = PARTS.map((_, i) => grid.reduce((a, r) => a + r[i], 0));
+    const rowTot = grid.map((r) => r.reduce((a, b) => a + b, 0));
+    let peak = [0, 0, 0];
+    grid.forEach((r, di) => r.forEach((n, pi) => { if (n > peak[0]) peak = [n, di, pi]; }));
+    const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
+    const bestPart = colTot.indexOf(Math.max(...colTot)), bestDay = rowTot.indexOf(Math.max(...rowTot));
+
+    const wrap = el("div");
+    const lead = el("div", { class: "fs-st-note" });
+    lead.innerHTML = total
+      ? `You're a <b>${PARTS[bestPart].name.toLowerCase()}</b> solver: ${pct(colTot[bestPart])}% of your Accepted. Best day: <b>${DAY_NAMES[bestDay]}</b>. Busiest slot: <b>${DAY_NAMES[peak[1]]} ${PARTS[peak[2]].name.toLowerCase()}</b> (${peak[0]}).`
+      : "No Accepted submissions yet.";
+    const table = el("div", { class: "fs-when", role: "table", "aria-label": `Accepted submissions by day and part of day, ${total} in total` });
+    const cell = (cls, text, attrs = {}) => { const c = el("div", { class: cls, ...attrs }); c.textContent = text; return c; };
+    table.append(cell("fs-when-corner", ""));
+    PARTS.forEach((p, i) => {
+      const hd = el("div", { class: "fs-when-head", role: "columnheader" });
+      hd.innerHTML = `<b></b><small></small><small class="fs-when-pct"></small>`;
+      hd.querySelector("b").textContent = p.name;
+      hd.querySelector("small").textContent = p.hours;
+      hd.querySelector(".fs-when-pct").textContent = `${pct(colTot[i])}% of solves`;
+      table.append(hd);
+    });
+    grid.forEach((r, di) => {
+      table.append(cell("fs-when-day", DAY_NAMES[di].slice(0, 3), { role: "rowheader" }));
+      r.forEach((n, pi) => {
+        const c = cell("fs-when-cell" + (n === peak[0] && n ? " fs-peak" : ""), n ? String(n) : "\u00b7", { role: "cell" });
+        c.style.setProperty("--a", n ? (0.18 + 0.82 * (n / max)).toFixed(2) : 0);
+        c.dataset.tip = `${DAY_NAMES[di]} ${PARTS[pi].name.toLowerCase()} (${PARTS[pi].hours}): ${n} Accepted`;
+        c.setAttribute("aria-label", c.dataset.tip);
+        table.append(c);
       });
     });
-    for (const hr of [0, 3, 6, 9, 12, 15, 18, 21]) {
-      svg.append(svgText(P.l + hr * cw + cw / 2, H - 6, new Date(2020, 0, 1, hr).toLocaleTimeString(undefined, { hour: "numeric" }).replace(":00", "").replace(" ", ""), "middle"));
-    }
-    const wrap = el("div");
-    const legend = el("div", { class: "fs-heat-legend" });
-    legend.innerHTML = `<span>none</span><i style="background:rgba(255,255,255,0.025);outline:1px solid rgba(255,255,255,0.12)"></i>` +
-      [0.25, 0.5, 0.75, 1].map((f) => `<i style="background:rgba(255,79,139,${0.22 + 0.78 * f})"></i>`).join("") + `<span>${max} Accepted</span>`;
-    wrap.append(svg, legend);
+    wrap.append(lead, table);
     return wrap;
   }
 

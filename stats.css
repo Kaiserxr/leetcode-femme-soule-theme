@@ -304,8 +304,21 @@ html[data-fs="on"][data-fs-gothic] #fs-stats .fs-rec-tile b { font-family: var(-
 }
 
 /* F18: heatmap legend */
-#fs-stats .fs-heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 6px; font-size: 11px; color: var(--st-muted); }
-#fs-stats .fs-heat-legend i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+/* "When you get Accepted": days down the side, four parts of the day across */
+#fs-stats .fs-when { display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)); gap: 3px; margin-top: 4px; }
+#fs-stats .fs-when-head { text-align: center; line-height: 1.15; padding-bottom: 2px; min-width: 0; }
+#fs-stats .fs-when-head b { display: block; font-size: 12px; color: var(--st-ink); font-weight: 600; }
+#fs-stats .fs-when-head small { display: block; font-size: 10.5px; color: var(--st-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fs-stats .fs-when-day { font-size: 11.5px; color: var(--st-muted); align-self: center; }
+#fs-stats .fs-when-head .fs-when-pct { color: #ff9bcb; }
+#fs-stats .fs-when-cell {
+  height: 24px; border-radius: 4px; display: grid; place-items: center;
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--st-ink);
+  background: rgba(255, 79, 139, var(--a));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+#fs-stats .fs-when-cell.fs-peak { box-shadow: inset 0 0 0 2px #ffd0e3; }
+html[data-fs="on"][data-fs-gothic] #fs-stats .fs-when-cell { border-radius: 0; }
 
 /* F20: records wrap to two lines instead of cutting off */
 #fs-stats .fs-rec-tile small { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
