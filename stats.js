@@ -376,7 +376,7 @@
     rows.forEach((r, i) => {
       const sev = r.mastery < 25 ? "fs-sev3" : r.mastery < 50 ? "fs-sev2" : r.mastery < 75 ? "fs-sev1" : "fs-sev0";
       const row = el("a", { class: "fs-st-nrow fs-stripe " + sev + (i >= SHOW ? " fs-more" : ""), href: `/problem-list/${r.slug}/` });
-      row.innerHTML = `<div class="fs-st-rank">${i + 1}</div><div class="fs-st-hlabel"><span></span>${r.imp > 1 ? '<i class="fs-st-pill">core</i>' : ""}</div>
+      row.innerHTML = `<div class="fs-st-rank">${i + 1}</div><div class="fs-st-hlabel"><span></span>${r.imp > 1 ? '<i class="fs-st-core" title="core topic">\u2605</i>' : ""}</div>
         <div class="fs-st-ntrack"><div class="fs-st-nfill" style="width:${Math.max(r.mastery, 1)}%"></div></div>
         <div class="fs-st-nval"><b>${r.mastery}</b> <span></span></div>`;
       row.querySelector(".fs-st-hlabel span").textContent = r.name;
@@ -407,7 +407,7 @@
     foot.innerHTML = `<span class="fs-i">i</span><span></span>`;
     foot.lastChild.textContent = full
       ? `Scored from your full solved list (${mine.solved} problems): Hards count 5\u00d7 an Easy, Mediums 2.5\u00d7; ` +
-        `fewer submissions count more; old solves fade to 40% over a few months.`
+        `fewer submissions count more; old solves fade to 40% over a few months. \u2605 = core topic.`
       : "Estimated from solve counts only. On your own profile (signed in) it also weighs difficulty, " +
         "submissions and how recently you solved each problem, and adds Heap, Prefix Sum and more.";
     wrap.append(foot);

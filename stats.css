@@ -216,7 +216,7 @@
 /* Needs work: star on core topics */
 #fs-stats .fs-st-nrow .fs-st-hlabel { display: flex; align-items: center; gap: 4px; min-width: 0; }
 #fs-stats .fs-st-nrow .fs-st-hlabel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#fs-stats .fs-st-core { font-style: normal; font-size: 10px; color: #ffb3d1; }
+#fs-stats .fs-st-core { font-style: normal; font-size: 10px; color: var(--st-pink); }
 
 /* Femme Soule achievements card */
 #fs-stats .fs-ach-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); margin: 6px 0 4px; overflow: hidden; }
