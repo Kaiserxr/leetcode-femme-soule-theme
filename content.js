@@ -347,6 +347,8 @@
       <div class="fs-cheer-text">ACCEPTED \u2661</div>
       <div class="fs-cheer-list"></div>`;
     document.body.appendChild(pop);
+    pop.title = "Click to close";
+    pop.addEventListener("click", () => { pop.classList.add("fs-out"); setTimeout(() => pop.remove(), 600); });
     let stay = 3600;
     const close = () => {
       setTimeout(() => pop.classList.add("fs-out"), stay);
@@ -508,6 +510,15 @@
   // so the text and editor sat right on the art. Give the page column a
   // see-through sheet, like the panels elsewhere.
   function markSheet() {
+    // problem list and home feed: one see-through sheet behind the centre column
+    if (/^\/(problemset\/?.*)?$/.test(location.pathname)) {
+      const col = document.querySelector("main > .min-w-0 > .mx-auto.w-full, main > div > .mx-auto.w-full");
+      if (col && col.getAttribute("data-fs-sheet") !== "list") {
+        document.querySelectorAll('[data-fs-sheet="list"]').forEach((e) => e.removeAttribute("data-fs-sheet"));
+        col.setAttribute("data-fs-sheet", "list");
+      }
+      return;
+    }
     if (!/^\/quest\/[^/]+\/quiz\//.test(location.pathname)) return;
     const main = document.querySelector("main");
     if (!main || main.hasAttribute("data-fs-sheet")) return;
@@ -526,10 +537,16 @@
     if (off) { document.querySelectorAll(".fs-charm").forEach((c) => c.remove()); return; }
     const cards = [...document.querySelectorAll('[data-fs-glass="panel"], .rounded-lg.shadow-down-01, #fs-stats .fs-st-card')]
       .filter((c) => {
-        if (c.closest("#fs-pick, #fs-mascot, #fs-toast, #fs-cheer")) return false;
+        if (c.closest("#fs-pick, #fs-mascot, #fs-toast, #fs-cheer, .fs-gallery")) return false;
         if (c.parentElement && c.parentElement.closest('[data-fs-glass="panel"], .rounded-lg.shadow-down-01')) return false; // only outer cards
         const r = c.getBoundingClientRect();
-        return r.width > 240 && r.height > 160 && !c.querySelector(":scope > .fs-corner-bow");
+        if (r.width <= 240 || r.height <= 160 || c.querySelector(":scope > .fs-corner-bow")) return false;
+        // skip cards whose top-right corner already holds something (a badge, a picture sticking out)
+        for (const k of c.querySelectorAll("img:not(.fs-charm), svg, [class*='absolute']")) {
+          const kr = k.getBoundingClientRect();
+          if (kr.width && kr.top < r.top + 6 && kr.right > r.right - 110) return false;
+        }
+        return true;
       })
       .sort((a, b) => {
         const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
@@ -646,7 +663,7 @@
     return box;
   }
   function placePick() {
-    const off = !settings.enabled || !settings.stickers;
+    const off = !settings.enabled || !settings.pick;
     const existing = document.getElementById("fs-pick");
     if (off) { if (existing) existing.remove(); return; }
     if (existing && existing.isConnected) return;

@@ -230,22 +230,23 @@
     const tiles = el("div", { class: "fs-st-tiles" });
     tiles.append(
       tile(accAll + "%", "acceptance rate", `${ac.All.submissions} of ${tot.All.submissions} submissions accepted`),
-      tile(u.userCalendar.totalActiveDays, "active days", "days with at least one submission (past year)"),
-      tile(u.userCalendar.streak, "best streak", "longest run of days in a row"),
+      tile(currentStreak(cal) + (currentStreak(cal) === 1 ? " day" : " days"), "current streak", "days in a row with a submission, up to today"),
+      tile(lastDays(cal, 7), "this week", "submissions in the last 7 days"),
       tile(activeDays ? (totalSubs / activeDays).toFixed(1) : "0", "subs / active day", "average submissions on days you code")
     );
     box.append(tiles);
+    if (d.tagTotals) {
+      const need = card("Needs work \u00b7 what to drill next", needsWorkChart(u.tagProblemCounts, d.tagTotals, d.mySolved, focus), "wide", true);
+      need.classList.add("fs-lead");
+      box.append(need);
+    }
 
     const grid = el("div", { class: "fs-st-grid" });
     const whenCard = card("When you code", weekdayChart(cal));
     grid.append(card("Acceptance by difficulty", acceptanceChart(ac, tot, all), null, true), whenCard);
     box.append(grid);
-    box.append(card("Submissions per week · last 12 months", weeklyChart(cal), "wide"));
+    box.append(card("Submissions per week", weeklyChart(cal), "wide"));
 
-    if (d.tagTotals) {
-      box.append(card("Needs work \u00b7 what to drill next",
-        needsWorkChart(u.tagProblemCounts, d.tagTotals, d.mySolved, focus), "wide", true));
-    }
 
     // records, first-try rate and the hour heatmap come from your saved full history
     // (own profile only); they fill in once the history has been read
@@ -263,6 +264,20 @@
     if (contests.length >= 2) box.append(card("Contest rating", ratingChart(contests), "wide"));
 
     anchor.after(box);
+  }
+
+  // days in a row with a submission ending today (or yesterday, if today is still empty)
+  function currentStreak(cal) {
+    const days = new Set(Object.keys(cal).map((t) => Math.floor(Number(t) / 86400)));
+    let d = Math.floor(Date.now() / 86400000);
+    if (!days.has(d)) d--;
+    let n = 0;
+    while (days.has(d)) { n++; d--; }
+    return n;
+  }
+  function lastDays(cal, n) {
+    const from = Math.floor(Date.now() / 86400000) - n + 1;
+    return Object.entries(cal).reduce((a, [t, c]) => (Math.floor(Number(t) / 86400) >= from ? a + c : a), 0);
   }
 
   function byDiff(list, field) {
@@ -353,17 +368,21 @@
 
     const wrap = el("div", { class: "fs-st-need" });
     const note = el("div", { class: "fs-st-note" });
-    note.innerHTML = `Bar = <b>mastery</b> (0\u2013100). Sorted by what to drill next: ` +
-      `<b>${focus === "contest" ? "contest" : "interview"}</b> importance \u00d7 how far from mastered. Click a topic to practice it.`;
-    wrap.append(note);
+    note.innerHTML = `Ranked by what to drill next: how important the topic is for <b>${focus === "contest" ? "contests" : "interviews"}</b> \u00d7 how far you are from mastering it. The bar is your mastery out of 100. Click a topic to practise it.`;
+    const legend = el("div", { class: "fs-st-legend" });
+    legend.innerHTML = `<span><i style="background:#ff3d97"></i>under 25</span><span><i style="background:#ff7db6"></i>25\u201349</span>` +
+      `<span><i style="background:#f2b3d1"></i>50\u201374</span><span><i style="background:#9d7fc4"></i>75+</span>`;
+    wrap.append(note, legend);
     rows.forEach((r, i) => {
       const sev = r.mastery < 25 ? "fs-sev3" : r.mastery < 50 ? "fs-sev2" : r.mastery < 75 ? "fs-sev1" : "fs-sev0";
       const row = el("a", { class: "fs-st-nrow fs-stripe " + sev + (i >= SHOW ? " fs-more" : ""), href: `/problem-list/${r.slug}/` });
-      row.innerHTML = `<div class="fs-st-hlabel"><span></span>${r.imp > 1 ? '<i class="fs-st-core" title="core topic">\u2605</i>' : ""}</div>
+      row.innerHTML = `<div class="fs-st-rank">${i + 1}</div><div class="fs-st-hlabel"><span></span>${r.imp > 1 ? '<i class="fs-st-pill">core</i>' : ""}</div>
         <div class="fs-st-ntrack"><div class="fs-st-nfill" style="width:${Math.max(r.mastery, 1)}%"></div></div>
         <div class="fs-st-nval"><b>${r.mastery}</b> <span></span></div>`;
       row.querySelector(".fs-st-hlabel span").textContent = r.name;
-      const mix = r.info ? `${r.info.e} E \u00b7 ${r.info.m} M \u00b7 ${r.info.h} H` : `${r.n} solved`;
+      const mix = r.info
+        ? [[r.info.e, "Easy"], [r.info.m, "Med"], [r.info.h, "Hard"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(" \u00b7 ") || "none solved"
+        : `${r.n} solved`;
       row.querySelector(".fs-st-nval span").textContent = mix;
       row.dataset.tip = `${r.name} \u00b7 mastery ${r.mastery}/100 \u00b7 ${r.n} of ${r.total} solved` +
         (r.info ? ` (${mix}), last ${ago(r.info.last)}` : "") +
@@ -388,7 +407,7 @@
     foot.innerHTML = `<span class="fs-i">i</span><span></span>`;
     foot.lastChild.textContent = full
       ? `Scored from your full solved list (${mine.solved} problems): Hards count 5\u00d7 an Easy, Mediums 2.5\u00d7; ` +
-        `fewer submissions count more; old solves fade to 40% over a few months. \u2605 = core topic.`
+        `fewer submissions count more; old solves fade to 40% over a few months.`
       : "Estimated from solve counts only. On your own profile (signed in) it also weighs difficulty, " +
         "submissions and how recently you solved each problem, and adds Heap, Prefix Sum and more.";
     wrap.append(foot);
@@ -428,11 +447,14 @@
     const now = new Date();
     const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 1000;
     const thisMonday = today - ((new Date(today * 1000).getUTCDay() + 6) % 7) * 86400;
-    const start = thisMonday - 51 * WEEK;
-    const weeks = Array.from({ length: 52 }, (_, i) => ({ t: start + i * WEEK, n: 0 }));
+    // start at your first active week (but show at least 12 weeks, at most 52)
+    const firstTs = Math.min(...Object.keys(cal).map(Number).filter((t) => t > thisMonday - 51 * WEEK), Infinity);
+    const span = firstTs === Infinity ? 12 : Math.min(52, Math.max(12, Math.floor((thisMonday - firstTs) / WEEK) + 2));
+    const start = thisMonday - (span - 1) * WEEK;
+    const weeks = Array.from({ length: span }, (_, i) => ({ t: start + i * WEEK, n: 0 }));
     for (const [ts, n] of Object.entries(cal)) {
       const i = Math.floor((ts - start) / WEEK);
-      if (i >= 0 && i < 52) weeks[i].n += n;
+      if (i >= 0 && i < weeks.length) weeks[i].n += n;
     }
     const fmt = (t) => new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
     const mon = (t) => new Date(t * 1000).toLocaleDateString(undefined, { month: "short", timeZone: "UTC" });
@@ -496,7 +518,7 @@
 
   /* ---------------- small chart builders ---------------- */
   // Vertical bars: rows = [label, value, tooltip]
-  function vbars(rows, { height = 160, gap = 6, labelEvery, width = 640 } = {}) {
+  function vbars(rows, { height = 160, gap = 6, labelEvery, width = 640, values } = {}) {
     const W = width, H = height, P = { l: 30, r: 6, t: 10, b: 22 };
     const max = Math.max(1, ...rows.map((r) => r[1]));
     const nice = niceMax(max);
@@ -517,10 +539,13 @@
       const hit = svgEl("rect", { x, y: P.t, width: bw, height: H - P.t - P.b, fill: "transparent" });
       hit.dataset.tip = tip;
       svg.append(hit);
+      const barW = Math.min(bw - gap, 72); // few bars stay slim instead of filling the card
+      const bx = x + (bw - barW) / 2;
       if (v > 0) {
-        const r = Math.min(4, (bw - gap) / 2, h);
-        svg.append(svgEl("path", { d: topRounded(x + gap / 2, y(v), bw - gap, h, r), class: "fs-bar" }));
+        const r = Math.min(4, barW / 2, h);
+        svg.append(svgEl("path", { d: topRounded(bx, y(v), barW, h, r), class: "fs-bar" }));
       }
+      if (values) svg.append(svgText(x + bw / 2, y(v) - 5, values(v), "middle"));
       if (label) svg.append(svgText(x + (labelEvery ? bw / 2 : 0), H - 6, label, labelEvery ? "middle" : "start"));
     });
     return svg;
@@ -619,6 +644,7 @@
       const t = el(href ? "a" : "div", href ? { class: "fs-rec-tile", href } : { class: "fs-rec-tile" });
       t.innerHTML = `<b></b><span></span><small></small>`;
       t.querySelector("b").textContent = big;
+      if (String(big).length > 12) t.classList.add("fs-rec-long");
       t.querySelector("span").textContent = label;
       t.querySelector("small").textContent = sub;
       t.dataset.tip = tip;
@@ -628,9 +654,9 @@
     };
     if (best) add(best.n, "most solved in a day", fmtDay(best.t * 1000), `${best.n} different problems solved on ${fmtDay(best.t * 1000)}`);
     if (top.len) add(top.len + " days", "longest streak", `${utc(top.end - top.len + 1)} \u2013 ${utc(top.end)}`, "Most days in a row with a submission");
-    if (hardest) add(hardest.ac.toFixed(1) + "%", "hardest solved", prettySlug(hardest.sl), `Lowest acceptance rate of anything you've solved: ${prettySlug(hardest.sl)}`, `/problems/${hardest.sl}/`);
-    if (stubborn && stubborn.fails) add(stubborn.fails + 1 + " tries", "most stubborn solve", prettySlug(stubborn.sl), `${stubborn.fails} failed submissions before your first Accepted`, `/problems/${stubborn.sl}/`);
-    add(rate + "%", "comeback rate", `${comeback} solved after failing \u00b7 ${ctx.unsolved} still unsolved`, "Of the problems you failed at least once, how many you went on to solve");
+    if (hardest) add(prettySlug(hardest.sl), "your rarest solve", `only ${hardest.ac.toFixed(1)}% of submissions get Accepted`, `The solved problem with the lowest acceptance rate: ${prettySlug(hardest.sl)} (${hardest.ac.toFixed(1)}%)`, `/problems/${hardest.sl}/`);
+    if (stubborn && stubborn.fails) add(stubborn.fails + 1 + " tries", "most stubborn solve", prettySlug(stubborn.sl), `${prettySlug(stubborn.sl)}: ${stubborn.fails} failed submissions before your first Accepted`, `/problems/${stubborn.sl}/`);
+    add(rate + "%", "never gave up", `${comeback} failed at first, then solved; ${ctx.unsolved} still unsolved`, "Of the problems you failed at least once, the share you went on to solve");
     return wrap;
   }
 
@@ -654,7 +680,7 @@
     const wrap = el("div");
     const note = el("div", { class: "fs-st-note" });
     note.textContent = "Of the new problems you solved each month, the share you got Accepted on your first submission.";
-    wrap.append(note, vbars(rows, { height: 160, gap: 10, labelEvery: 1 }));
+    wrap.append(note, vbars(rows, { height: 120, gap: 14, labelEvery: 1, values: (v) => v + "%" }));
     return wrap;
   }
 
@@ -676,16 +702,22 @@
       svg.append(svgText(P.l - 4, P.t + di * ch + ch / 2 + 3, DAYS[di], "end"));
       row.forEach((n, hr) => {
         const r = svgEl("rect", { x: P.l + hr * cw + 0.6, y: P.t + di * ch + 0.6, width: cw - 1.2, height: ch - 1.2, rx: 1.5,
-          fill: n ? `rgba(255, 79, 139, ${0.15 + 0.85 * (n / max)})` : "rgba(255,255,255,0.05)" });
+          fill: n ? `rgba(255, 79, 139, ${0.22 + 0.78 * (n / max)})` : "rgba(255,255,255,0.025)",
+          stroke: n ? "none" : "rgba(255,255,255,0.09)", "stroke-width": 0.6 });
         const label = new Date(2020, 0, 1, hr).toLocaleTimeString(undefined, { hour: "numeric" });
         r.dataset.tip = `${DAYS[di]} ${label}: ${n} Accepted`;
         svg.append(r);
       });
     });
-    for (const hr of [0, 6, 12, 18]) {
-      svg.append(svgText(P.l + hr * cw + cw / 2, H - 6, new Date(2020, 0, 1, hr).toLocaleTimeString(undefined, { hour: "numeric" }), "middle"));
+    for (const hr of [0, 3, 6, 9, 12, 15, 18, 21]) {
+      svg.append(svgText(P.l + hr * cw + cw / 2, H - 6, new Date(2020, 0, 1, hr).toLocaleTimeString(undefined, { hour: "numeric" }).replace(":00", "").replace(" ", ""), "middle"));
     }
-    return svg;
+    const wrap = el("div");
+    const legend = el("div", { class: "fs-heat-legend" });
+    legend.innerHTML = `<span>none</span><i style="background:rgba(255,255,255,0.025);outline:1px solid rgba(255,255,255,0.12)"></i>` +
+      [0.25, 0.5, 0.75, 1].map((f) => `<i style="background:rgba(255,79,139,${0.22 + 0.78 * f})"></i>`).join("") + `<span>${max} Accepted</span>`;
+    wrap.append(svg, legend);
+    return wrap;
   }
 
   /* ---- Femme Soule achievements ----
@@ -701,7 +733,7 @@
       body.innerHTML = "";
       const got = FS_ACH.filter((a) => store[a.id]).length;
       const note = el("div", { class: "fs-st-note" });
-      note.innerHTML = `<b>${got} / ${FS_ACH.length}</b> unlocked \u00b7 earned when you get Accepted after pressing Submit. Hover one to see how.`;
+      note.innerHTML = `<b>${got} / ${FS_ACH.length}</b> unlocked \u00b7 earned when you get Accepted after pressing Submit. Hover one for Femme's line.`;
       const bar = el("div", { class: "fs-ach-bar" });
       bar.innerHTML = `<div style="width:${(got / FS_ACH.length) * 100}%"></div>`;
       body.append(note, bar);
@@ -709,12 +741,14 @@
       const tileFor = (a) => {
         const st = store[a.id];
         const t = el("div", { class: "fs-ach-tile" + (st ? " fs-got" : "") });
-        t.innerHTML = `<img alt=""><div><b></b><span></span></div>`;
+        // name, what it's for, then (if earned) how often and since when
+        t.innerHTML = `<img alt=""><div><b></b><span class="fs-ach-how"></span>${st ? '<small class="fs-ach-count"></small>' : ""}</div>`;
         t.querySelector("img").src = chrome.runtime.getURL("images/ach/" + a.id + ".png");
         t.querySelector("b").textContent = a.name;
-        t.querySelector("span").textContent = !st ? a.how
-          : (a.once ? "" : "\u00d7" + st.n + " \u00b7 ") + (st.first ? "first " + fmt(st.first) : "earned before tracking");
-        t.dataset.tip = st ? `\u201c${a.line}\u201d \u00b7 ${a.how}` : `Locked \u00b7 ${a.how}`;
+        t.querySelector(".fs-ach-how").textContent = a.how;
+        if (st) t.querySelector(".fs-ach-count").textContent =
+          (a.once ? "" : "\u00d7" + st.n + " \u00b7 ") + (st.first ? "first " + fmt(st.first) : "earned before tracking");
+        t.dataset.tip = st ? `\u201c${a.line}\u201d` : `Locked \u00b7 ${a.how}`;
         t.tabIndex = 0;
         t.setAttribute("aria-label", `${a.name}, ${st ? "unlocked" + (a.once ? "" : ", " + st.n + " times") : "locked"}. ${a.how}.`);
         return t;

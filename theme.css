@@ -10,8 +10,9 @@ html[data-fs="on"] {
   --fs-lilac: #c9a7ff;
   --fs-ink: #140a14;
   /* --fs-glass (0 = solid panels, 0.95 = almost invisible) comes from the popup slider */
-  --fs-panel: rgba(26, 10, 28, calc(1 - var(--fs-glass, 0.45)));
-  --fs-panel-2: rgba(40, 14, 42, calc(1.08 - var(--fs-glass, 0.45)));
+  /* panels never go thinner than 40%, so text over bright art stays readable */
+  --fs-panel: rgba(26, 10, 28, max(0.4, calc(1 - var(--fs-glass, 0.45))));
+  --fs-panel-2: rgba(40, 14, 42, max(0.46, calc(1.08 - var(--fs-glass, 0.45))));
   --fs-line: rgba(255, 111, 181, 0.22);
   --fs-text: #f7e8f2;
   --fs-muted: #bf9fb6;
@@ -66,8 +67,7 @@ html[data-fs="on"] [class*="bg-dark-layer-1"] {
    boxes makes LeetCode's pop-up menus inside them open in the wrong place.) */
 html[data-fs="on"] .flexlayout__tab {
   backdrop-filter: blur(calc((1 - var(--fs-glass, 0.45)) * 8px)) saturate(1.1);
-}
-html[data-fs="on"] .flexlayout__tab {
+  text-shadow: 0 1px 3px rgba(10, 2, 10, calc(var(--fs-glass, 0.45) * 1.4));
   border: 1px solid var(--fs-line) !important;
   border-top: none !important;
   border-radius: 0 0 10px 10px;
@@ -156,9 +156,6 @@ html[data-fs="on"] [data-track-load="description_content"] {
   color: var(--fs-text) !important;
 }
 /* Keeps text readable when the panels are very see-through */
-html[data-fs="on"] .flexlayout__tab {
-  text-shadow: 0 1px 3px rgba(10, 2, 10, calc(var(--fs-glass, 0.45) * 1.4));
-}
 /* Small inline code boxes (like 10^9 + 7) stay on one line instead of splitting */
 html[data-fs="on"] [data-track-load="description_content"] :not(pre) > code {
   white-space: nowrap !important;
@@ -181,10 +178,16 @@ html[data-fs="on"] [data-e2e-locator="console-submit-button"] {
   color: #fff !important;
   box-shadow: 0 0 14px rgba(232, 64, 159, 0.45);
 }
+/* Run is a clear secondary button (pink outline), not a greyed-out smudge */
 html[data-fs="on"] [data-e2e-locator="console-run-button"] {
-  background: rgba(255, 111, 181, 0.14) !important;
+  background: rgba(20, 8, 22, 0.55) !important;
+  border: 1.5px solid var(--fs-pink) !important;
+  border-radius: 6px !important;
   color: var(--fs-text) !important;
 }
+html[data-fs="on"] [data-e2e-locator="console-run-button"] svg { color: var(--fs-text) !important; fill: currentColor !important; }
+html[data-fs="on"] [data-e2e-locator="console-run-button"] > div { color: var(--fs-text) !important; }
+html[data-fs="on"] [data-e2e-locator="console-run-button"]:hover { background: rgba(255, 79, 139, 0.16) !important; }
 
 /* Verdict colours */
 html[data-fs="on"] [data-e2e-locator="submission-result"] {
@@ -210,6 +213,8 @@ html[data-fs="on"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 111, 
   width: 96px;
   transform: rotate(-6deg);
   transition: opacity 0.25s, transform 0.25s;
+  opacity: 0.85;
+  touch-action: none;
   font-family: system-ui, sans-serif;
 }
 #fs-mascot img {
@@ -220,7 +225,8 @@ html[data-fs="on"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 111, 
   border: 4px solid #fff;
   border-radius: 12px;
   box-shadow: 0 6px 20px rgba(232, 64, 159, 0.5), 0 0 0 2px var(--fs-pink, #ff6fb5);
-  cursor: pointer;
+  cursor: grab;
+  user-select: none;
 }
 #fs-mascot:hover { transform: rotate(0deg) scale(1.06); }
 #fs-mascot .fs-bubble {
@@ -250,7 +256,7 @@ html[data-fs="on"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 111, 
   border: none;
   border-radius: 50%;
   background: #1a0a1c;
-  color: #ff6fb5;
+  color: var(--fs-pink);
   font-size: 14px;
   line-height: 20px;
   cursor: pointer;
@@ -266,22 +272,25 @@ html[data-fs="on"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 111, 
 }
 
 /* ---------- Accepted celebration ---------- */
+/* sits over the top of the code editor, clear of the result panel and console */
 #fs-cheer {
   position: fixed;
-  left: 50%;
-  bottom: 40px;
+  left: 70%;
+  top: 90px;
+  cursor: pointer;
   z-index: 2147483001;
   transform: translateX(-50%);
   text-align: center;
-  pointer-events: none;
   animation: fs-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 #fs-cheer img {
+  display: block;
+  margin: 0 auto;
   width: 240px;
   border: 5px solid #fff;
   border-radius: 18px;
   box-shadow: 0 10px 40px rgba(232, 64, 159, 0.6);
-  animation: fs-bounce 0.7s ease-in-out 0.55s infinite alternate;
+  animation: fs-bounce 0.7s ease-in-out 0.55s 6 alternate;
 }
 #fs-cheer .fs-cheer-text {
   margin-top: 10px;
@@ -289,9 +298,9 @@ html[data-fs="on"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 111, 
   letter-spacing: 3px;
   color: #fff;
   -webkit-text-stroke: 2px #e8409f;
-  text-shadow: 0 0 18px #ff6fb5, 3px 3px 0 #6b1d5c;
+  text-shadow: 0 0 18px var(--fs-pink), 3px 3px 0 #6b1d5c;
 }
-#fs-cheer.fs-out { transition: opacity 0.5s, transform 0.5s; opacity: 0; transform: translate(-50%, 30px); }
+#fs-cheer.fs-out { transition: opacity 0.5s, transform 0.5s; opacity: 0; transform: translate(-50%, -20px); }
 @keyframes fs-pop {
   from { transform: translate(-50%, 120px) scale(0.6); opacity: 0; }
   to { transform: translate(-50%, 0) scale(1); opacity: 1; }
@@ -329,9 +338,7 @@ html[data-fs="on"] [data-fs-glass="inner"] {
 }
 
 /* ---------- mascot: draggable, quieter when you're not using it ---------- */
-#fs-mascot { opacity: 0.85; touch-action: none; }
 #fs-mascot:hover, #fs-mascot.fs-dragging { opacity: 1; }
-#fs-mascot img { cursor: grab; user-select: none; }
 #fs-mascot.fs-dragging img { cursor: grabbing; }
 #fs-mascot.fs-dragging { transition: none; transform: rotate(0deg) scale(1.08); }
 #fs-mascot.fs-left .fs-bubble {
@@ -429,7 +436,7 @@ html:not([data-fs="on"]) .fs-standee { display: none; }
   animation: fs-toast-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 #fs-toast img { width: 52px; height: 52px; image-rendering: pixelated; border-radius: 4px; flex: none; }
-#fs-toast b { display: block; font-size: 14px; letter-spacing: 0.5px; color: #ff6fb5; }
+#fs-toast b { display: block; font-size: 14px; letter-spacing: 0.5px; color: var(--fs-pink); }
 #fs-toast span { color: #bf9fb6; }
 #fs-toast.fs-out { transition: opacity 0.45s, transform 0.45s; opacity: 0; transform: translateX(30px); }
 @keyframes fs-toast-in { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: none; } }
@@ -592,7 +599,7 @@ html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-head h2 {
   font-family: var(--fs-f-head) !important;
   font-weight: 400 !important;
   letter-spacing: 0.04em;
-  color: #ff4f8b;
+  color: var(--fs-pink);
 }
 /* buttons, tabs, nav */
 html[data-fs="on"][data-fs-gothic] button,
@@ -649,14 +656,7 @@ html[data-fs="on"][data-fs-gothic] .fs-gallery .fs-gal-use {
   padding-left: 18px !important;
   padding-right: 18px !important;
 }
-html[data-fs="on"][data-fs-gothic] [data-e2e-locator="console-run-button"] {
-  background: var(--fs-ui-brush-grey) center / 100% 100% no-repeat !important;
-  border-radius: 0 !important;
-  color: #1a0710 !important;
-  font-weight: 600 !important;
-  text-transform: uppercase;
-}
-html[data-fs="on"][data-fs-gothic] [data-e2e-locator="console-run-button"] svg { color: #1a0710 !important; }
+html[data-fs="on"][data-fs-gothic] [data-e2e-locator="console-run-button"] { border-radius: 0 !important; }
 html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-more:hover,
 html[data-fs="on"][data-fs-gothic] #fs-pick .fs-pick-draw:hover,
 html[data-fs="on"][data-fs-gothic] .fs-gallery .fs-gal-use:hover:not(:disabled) { filter: brightness(1.15); }
@@ -696,7 +696,7 @@ html[data-fs="on"][data-fs-gothic] .flexlayout__tab_button--selected::after {
   letter-spacing: 0.02em;
 }
 .fs-gal-text span { font-family: "Amarante", Georgia, serif; font-size: 13px; letter-spacing: 0.06em; }
-.fs-gal-text .fs-happy { color: #ff4f8b; }
+.fs-gal-text .fs-happy { color: var(--fs-pink); }
 .fs-gal-text .fs-true { color: #42e5a4; }
 .fs-gal-text .fs-bad { color: #a3949e; }
 .fs-gal-prev, .fs-gal-next {
@@ -760,6 +760,8 @@ html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] code,
 html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] pre,
 html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] pre * {
   font-family: "JetBrains Mono", Menlo, Consolas, monospace !important;
+  font-variant-ligatures: none !important;
+  font-feature-settings: "liga" 0, "calt" 0 !important;
 }
 html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] :not(pre) > code {
   font-size: 0.86em !important;
@@ -777,7 +779,7 @@ html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] code 
 #fs-cheer .fs-cheer-list .fs-cheer-ach { margin-top: 0; opacity: 0; animation: fs-ach-in 0.4s ease-out forwards; }
 #fs-cheer .fs-cheer-ach i { font-style: normal; color: #d8bccd; }
 #fs-cheer .fs-cheer-ach.fs-new { border-color: #fe005b; box-shadow: 0 0 16px rgba(254, 0, 91, 0.55); }
-#fs-cheer .fs-cheer-ach.fs-new b { color: #ff4f8b; }
+#fs-cheer .fs-cheer-ach.fs-new b { color: var(--fs-pink); }
 #fs-cheer .fs-cheer-more { font: 12px system-ui, sans-serif; color: #f2c6dc; text-shadow: 0 1px 3px #000; }
 @keyframes fs-ach-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
@@ -846,16 +848,9 @@ html[data-fs="on"] .activeItem[class*="bg-sd-primary"] *:not([class*="text-sd-ea
 /* JetBrains Mono joins things like "**", "***" and "*-" into ligatures that
    sit at a different height than a single "*", so masks like "***-***-XXXX"
    bounce up and down. Plain characters only in problem text. */
-html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] code,
-html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] pre,
-html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] pre * {
-  font-variant-ligatures: none !important;
-  font-feature-settings: "liga" 0, "calt" 0 !important;
-}
 
 /* LeetCode makes every <img> a block, which ignores text-align: centre the
    cheer picture over the ACCEPTED text and the achievement rows */
-#fs-cheer > img { display: block; margin: 0 auto; }
 
 /* ---------- keyboard focus ----------
    A visible ring on everything you can click or type into, in the theme's
@@ -891,3 +886,52 @@ html[data-fs="on"][data-fs-gothic] :is(.fs-st-more, .fs-pick-draw, .fs-gal-use, 
   #fs-pick .fs-pick-inner { transition: none !important; }
   #fs-stats .fs-st-nrow, #fs-tip { transition: none !important; }
 }
+
+
+/* =====================================================================
+   Readability, layout and consistency pass
+   ===================================================================== */
+
+/* F2: the problem list and home feed get a see-through sheet like the
+   problem page panels, so rows never sit straight on the art */
+html[data-fs="on"] [data-fs-sheet="list"] {
+  position: relative;
+  background-color: var(--fs-panel) !important;
+  border-radius: 12px;
+  padding-top: 12px !important;
+  padding-bottom: 16px !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+html[data-fs="on"][data-fs-gothic] [data-fs-sheet="list"] { border-radius: 0; }
+html[data-fs="on"][data-fs-gothic] [data-fs-sheet="list"]::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border: 10px solid transparent;
+  border-image: var(--fs-ui-dialog) 30 / 10px / 0 stretch;
+}
+
+/* F3: LeetCode's edge fades are painted in its page colour, which shows up
+   as dark slabs on the art; drop them */
+html[data-fs="on"] [class*="bg-gradient-to-"][class*="from-sd-background"],
+html[data-fs="on"] [class*="bg-gradient-to-"][class*="from-layer-"] {
+  background-image: none !important;
+}
+
+/* F34: LeetCode's faintest text (30-40% white) is unreadable on glass */
+html[data-fs="on"] :is([class*="text-label-4"], [class*="text-dark-label-4"], [class*="text-label-3"], [class*="text-dark-label-3"], .text-text-tertiary, [class*="dark:text-text-tertiary"]):not(.monaco-editor *) {
+  color: var(--fs-muted) !important;
+}
+
+/* resize fix: the theme's own pictures keep their size whatever LeetCode's
+   image rules say (at narrow widths LeetCode stretches images to the box) */
+html[data-fs="on"] img.fs-charm { height: 68px !important; width: auto !important; max-width: none !important; min-width: 0 !important; max-height: none !important; }
+html[data-fs="on"] img.fs-corner-bow, html[data-fs="on"] img.fs-avatar-bow { max-width: none !important; }
+html[data-fs="on"] #fs-mascot img, html[data-fs="on"] #fs-toast img, html[data-fs="on"] .fs-cheer-ach img { max-width: none !important; }
+
+/* F7: the ending gallery stays in view while the stats column scrolls */
+html[data-fs="on"] .fs-gallery { position: sticky; top: 72px; z-index: 1; }
+
+/* F12: in Gothic UI the cheer, toast and tooltip speak with the theme's fonts */
+html[data-fs="on"][data-fs-gothic] #fs-cheer .fs-cheer-text { font-family: var(--fs-f-title) !important; font-weight: 800; letter-spacing: 0.06em; }
+html[data-fs="on"][data-fs-gothic] :is(#fs-cheer .fs-cheer-ach, #fs-cheer .fs-cheer-more, #fs-toast) { font-family: var(--fs-f-text) !important; }
+html[data-fs="on"][data-fs-gothic] :is(#fs-cheer .fs-cheer-ach b, #fs-toast b) { font-family: var(--fs-f-ui) !important; font-weight: 500; letter-spacing: 0.04em; }
+html[data-fs="on"][data-fs-gothic] #fs-tip { font-family: var(--fs-f-text) !important; }

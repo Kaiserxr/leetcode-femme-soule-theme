@@ -2,8 +2,10 @@
 #fs-stats {
   --st-ink: #f7e8f2;
   --st-muted: #bf9fb6;
-  --st-pink: #ff6fb5;
-  --st-card: rgba(26, 10, 28, 0.72);
+  --st-pink: var(--fs-pink, #ff6fb5);
+  /* cards follow the popup's see-through slider, never thinner than 45% */
+  --st-card: rgba(26, 10, 28, max(0.45, calc(1 - var(--fs-glass, 0.28))));
+  container-type: inline-size; /* the layout responds to the section's own width */
   --st-line: rgba(255, 111, 181, 0.18);
   color: var(--st-ink);
   font-family: inherit;
@@ -95,7 +97,7 @@
 
 /* Needs work */
 #fs-stats .fs-st-need { display: flex; flex-direction: column; gap: 7px; }
-#fs-stats .fs-st-note { color: var(--st-muted); font-size: 12px; margin: -4px 0 4px; display: flex; align-items: center; gap: 6px; }
+#fs-stats .fs-st-note { color: var(--st-muted); font-size: 12px; line-height: 1.45; margin: -4px 0 6px; }
 #fs-stats .fs-st-note b { color: var(--st-ink); }
 #fs-stats .fs-st-avgkey { width: 0; height: 12px; border-left: 2px dashed #fff; opacity: 0.7; }
 #fs-stats .fs-st-nrow {
@@ -127,7 +129,7 @@
 }
 #fs-stats .fs-st-nval { text-align: right; white-space: nowrap; }
 #fs-stats .fs-st-nval span { color: var(--st-muted); margin-left: 4px; }
-#fs-stats .fs-st-foot { color: var(--st-muted); font-size: 10.5px; margin-top: 4px; opacity: 0.8; }
+#fs-stats .fs-st-foot { color: var(--st-muted); font-size: 11.5px; margin-top: 6px; }
 
 #fs-tip {
   position: fixed;
@@ -144,7 +146,8 @@
   white-space: nowrap;
 }
 
-@media (max-width: 760px) {
+/* narrow section (narrow window, or LeetCode's one-column layout) */
+@container (max-width: 700px) {
   #fs-stats .fs-st-tiles { grid-template-columns: repeat(2, 1fr); }
   #fs-stats .fs-st-grid { grid-template-columns: 1fr; }
 }
@@ -203,7 +206,7 @@
 #fs-stats .fs-st-foot { display: flex; align-items: center; gap: 6px; font-style: italic; }
 #fs-stats .fs-i {
   flex: none; width: 14px; height: 14px; border-radius: 50%;
-  border: 1px solid rgba(255, 111, 181, 0.5); color: #ff6fb5;
+  border: 1px solid rgba(255, 111, 181, 0.5); color: var(--st-pink);
   font: 700 9px/12px Georgia, serif; text-align: center; font-style: normal;
 }
 
@@ -213,7 +216,7 @@
 /* Needs work: star on core topics */
 #fs-stats .fs-st-nrow .fs-st-hlabel { display: flex; align-items: center; gap: 4px; min-width: 0; }
 #fs-stats .fs-st-nrow .fs-st-hlabel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#fs-stats .fs-st-core { font-style: normal; font-size: 10px; color: var(--st-pink); opacity: 0.85; }
+#fs-stats .fs-st-core { font-style: normal; font-size: 10px; color: #ffb3d1; }
 
 /* Femme Soule achievements card */
 #fs-stats .fs-ach-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); margin: 6px 0 4px; overflow: hidden; }
@@ -226,7 +229,7 @@
   font-size: 12px; line-height: 1.3; min-width: 0;
 }
 #fs-stats .fs-ach-tile img { width: 42px; height: 42px; flex: none; border-radius: 4px; image-rendering: pixelated; filter: grayscale(1) brightness(0.45); }
-#fs-stats .fs-ach-tile b { display: block; color: #a8919f; font-weight: 600; }
+#fs-stats .fs-ach-tile b { display: block; color: #c4adbb; font-weight: 600; }
 #fs-stats .fs-ach-tile span { display: block; color: var(--st-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fs-stats .fs-ach-tile.fs-got { background: rgba(254, 0, 91, 0.08); border-color: rgba(255, 79, 139, 0.35); }
 #fs-stats .fs-ach-tile.fs-got img { filter: none; }
@@ -246,7 +249,7 @@
 #fs-stats .fs-ach .fs-ach-full { display: none; }
 #fs-stats .fs-ach.fs-open .fs-ach-full { display: block; }
 #fs-stats .fs-ach.fs-open .fs-ach-shelf { display: none; }
-#fs-stats .fs-ach .fs-st-more { margin-top: 10px; }
+
 /* achievements: full-history sync status line */
 #fs-stats .fs-ach-sync { margin-top: 8px; font-size: 11px; color: var(--st-muted); opacity: 0.85; }
 
@@ -270,3 +273,51 @@ html[data-fs="on"][data-fs-gothic] #fs-stats .fs-rec-tile b { font-family: var(-
   color: var(--st-ink); font: inherit;
 }
 #fs-stats .fs-ach-retry:hover { background: rgba(255, 111, 181, 0.24); }
+
+
+/* ===== readability, layout and consistency pass ===== */
+/* F33: card titles readable at a glance; Needs work leads */
+#fs-stats .fs-st-title { font-size: 15px !important; }
+#fs-stats .fs-st-card.fs-lead .fs-st-title { font-size: 18px !important; }
+#fs-stats .fs-st-card.fs-lead { border-color: rgba(255, 79, 139, 0.45); }
+
+/* F17: every "See more" button centred the same way */
+#fs-stats .fs-st-more { display: block; margin: 10px auto 2px !important; }
+
+/* F6: cards in a row share a height, and the difficulty rows spread out
+   instead of leaving the bottom empty */
+#fs-stats .fs-st-grid { align-items: stretch; }
+#fs-stats .fs-st-grid > .fs-st-card { display: flex; flex-direction: column; }
+#fs-stats .fs-st-grid > .fs-st-card > .fs-st-acc { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+
+/* F38 + resize: Needs work rows keep their bar at any width */
+#fs-stats .fs-st-nrow { grid-template-columns: 28px minmax(110px, 190px) minmax(60px, 1fr) minmax(96px, 150px) !important; }
+#fs-stats .fs-st-rank { color: var(--st-muted); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
+#fs-stats .fs-st-pill { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10px; line-height: 16px; color: #ffd0e3; background: rgba(255, 79, 139, 0.22); border: 1px solid rgba(255, 79, 139, 0.4); }
+#fs-stats .fs-st-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 6px; font-size: 11.5px; color: var(--st-muted); }
+#fs-stats .fs-st-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+@container (max-width: 520px) {
+  #fs-stats .fs-st-nrow { grid-template-columns: 22px minmax(90px, 1fr) minmax(48px, 0.8fr) !important; }
+  #fs-stats .fs-st-nrow .fs-st-nval span { display: none; }
+  #fs-stats .fs-st-nrow .fs-st-nval { grid-column: 3; }
+  #fs-stats .fs-st-nrow .fs-st-ntrack { display: none; }
+}
+
+/* F18: heatmap legend */
+#fs-stats .fs-heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 6px; font-size: 11px; color: var(--st-muted); }
+#fs-stats .fs-heat-legend i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+
+/* F20: records wrap to two lines instead of cutting off */
+#fs-stats .fs-rec-tile small { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* F21: achievement tiles say what they're for */
+#fs-stats .fs-ach-tile .fs-ach-how { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; font-size: 11px; color: var(--st-muted); }
+#fs-stats .fs-ach-tile.fs-got .fs-ach-how { color: #d9c3d0; }
+#fs-stats .fs-ach-tile .fs-ach-count { display: block; font-size: 11px; color: #ff9bcb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* resize: tiles and grids reflow by the section's width */
+@container (max-width: 420px) {
+  #fs-stats .fs-st-tiles { grid-template-columns: 1fr 1fr; }
+  #fs-stats .fs-ach-grid { grid-template-columns: 1fr; }
+}
+#fs-stats .fs-rec-tile.fs-rec-long b { font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

@@ -97,7 +97,8 @@ var FS_DEFAULTS = {
   mascot: true,        // little character card in the corner
   celebrate: true,     // pop-ups for Accepted / Wrong Answer / etc.
   stats: true,         // extra charts on profile pages
-  stickers: true,      // bottle charms, Femme's Pick, profile decorations
+  stickers: true,      // bottle charms and profile decorations
+  pick: true,          // Femme's Pick card on the problem list
   souls: true,         // soul wisps drifting in the background
   gothic: true,        // wiki-style fonts, torn frames and brush buttons
   focus: "interview"   // Needs work ranking: "interview" or "contest"
