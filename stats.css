@@ -128,7 +128,14 @@
   border-left: 2px dashed rgba(255, 255, 255, 0.7);
 }
 /* score in its own fixed column, solved counts lined up on its left edge */
-#fs-stats .fs-st-nval { display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: baseline; white-space: nowrap; }
+#fs-stats .fs-st-nval { display: grid; grid-template-columns: 36px repeat(3, 34px); gap: 6px; align-items: baseline; white-space: nowrap; justify-content: end; }
+#fs-stats .fs-st-nval i { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: var(--st-ink); }
+#fs-stats .fs-st-nval i.fs-zero { color: rgba(247, 232, 242, 0.38); }
+#fs-stats .fs-st-nval span { grid-column: 2 / 5; }
+#fs-stats .fs-st-nhead .fs-st-nval i { font-size: 11px; font-weight: 600; }
+#fs-stats .fs-st-nhead .fs-e { color: #2cc4c4; }
+#fs-stats .fs-st-nhead .fs-m { color: #f0b429; }
+#fs-stats .fs-st-nhead .fs-h { color: #ff6f7d; }
 #fs-stats .fs-st-nval b { text-align: right; font-variant-numeric: tabular-nums; }
 #fs-stats .fs-st-nval span { color: var(--st-muted); text-align: left; overflow: hidden; text-overflow: ellipsis; }
 #fs-stats .fs-st-foot { color: var(--st-muted); font-size: 11.5px; margin-top: 6px; }
@@ -293,15 +300,15 @@ html[data-fs="on"][data-fs-gothic] #fs-stats .fs-rec-tile b { font-family: var(-
 #fs-stats .fs-st-grid > .fs-st-card > .fs-st-acc { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
 
 /* F38 + resize: Needs work rows keep their bar at any width */
-#fs-stats .fs-st-nrow { grid-template-columns: 28px minmax(110px, 190px) minmax(60px, 1fr) minmax(170px, 210px) !important; }
+#fs-stats .fs-st-nrow { grid-template-columns: 28px minmax(110px, 190px) minmax(60px, 1fr) 156px !important; }
 #fs-stats .fs-st-rank { color: var(--st-muted); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
 #fs-stats .fs-st-pill { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10px; line-height: 16px; color: #ffd0e3; background: rgba(255, 79, 139, 0.22); border: 1px solid rgba(255, 79, 139, 0.4); }
 #fs-stats .fs-st-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 6px; font-size: 11.5px; color: var(--st-muted); }
 #fs-stats .fs-st-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 @container (max-width: 520px) {
   #fs-stats .fs-st-nrow { grid-template-columns: 22px minmax(90px, 1fr) minmax(48px, 0.8fr) !important; }
-  #fs-stats .fs-st-nrow .fs-st-nval span { display: none; }
-  #fs-stats .fs-st-nrow .fs-st-nval { grid-template-columns: 30px; justify-content: end; }
+  #fs-stats .fs-st-nrow .fs-st-nval :is(span, i) { display: none; }
+  #fs-stats .fs-st-nrow .fs-st-nval { grid-template-columns: 36px; justify-content: end; }
   #fs-stats .fs-st-nrow .fs-st-nval { grid-column: 3; }
   #fs-stats .fs-st-nrow .fs-st-ntrack { display: none; }
 }

@@ -398,19 +398,24 @@
     wrap.append(note, legend);
     // column names, so the two numbers on the right explain themselves
     const head = el("div", { class: "fs-st-nrow fs-st-nhead", "aria-hidden": "true" });
-    head.innerHTML = `<div class="fs-st-rank">#</div><div class="fs-st-hlabel">Topic</div><div class="fs-st-ntrack-h">Mastery</div><div class="fs-st-nval"><b>Score</b> <span>Solved</span></div>`;
+    head.innerHTML = `<div class="fs-st-rank">#</div><div class="fs-st-hlabel">Topic</div><div class="fs-st-ntrack-h">Mastery</div><div class="fs-st-nval"><b>Score</b>${rows.some((r) => r.info)
+      ? '<i class="fs-e">Easy</i><i class="fs-m">Med</i><i class="fs-h">Hard</i>' : "<span>Solved</span>"}</div>`;
     wrap.append(head);
     rows.forEach((r, i) => {
       const sev = r.mastery < 25 ? "fs-sev3" : r.mastery < 50 ? "fs-sev2" : r.mastery < 75 ? "fs-sev1" : "fs-sev0";
       const row = el("a", { class: "fs-st-nrow fs-stripe " + sev + (i >= SHOW ? " fs-more" : ""), href: `/problem-list/${r.slug}/` });
       row.innerHTML = `<div class="fs-st-rank">${i + 1}</div><div class="fs-st-hlabel"><span></span>${r.imp > 1 ? '<i class="fs-st-core" title="core topic">\u2605</i>' : ""}</div>
         <div class="fs-st-ntrack"><div class="fs-st-nfill" style="width:${Math.max(r.mastery, 1)}%"></div></div>
-        <div class="fs-st-nval"><b>${r.mastery}</b> <span></span></div>`;
+        <div class="fs-st-nval"><b>${r.mastery}</b></div>`;
       row.querySelector(".fs-st-hlabel span").textContent = r.name;
       const mix = r.info
         ? [[r.info.e, "Easy"], [r.info.m, "Med"], [r.info.h, "Hard"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(" \u00b7 ") || "none solved"
         : `${r.n} solved`;
-      row.querySelector(".fs-st-nval span").textContent = mix;
+      // solved Easy / Med / Hard in three columns (or a plain total when that's all we know)
+      const val = row.querySelector(".fs-st-nval");
+      if (r.info) for (const n of [r.info.e, r.info.m, r.info.h]) {
+        const c = el("i", { class: n ? "" : "fs-zero" }); c.textContent = n; val.append(c);
+      } else { const c = el("span"); c.textContent = mix; val.append(c); }
       row.dataset.tip = `${r.name} \u00b7 mastery ${r.mastery}/100 \u00b7 ${r.n} of ${r.total} solved` +
         (r.info ? ` (${mix}), last ${ago(r.info.last)}` : "") +
         ` \u00b7 ${impTxt(r.imp)} \u00b7 priority ${Math.round(r.priority)}`;
