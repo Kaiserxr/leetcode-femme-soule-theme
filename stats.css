@@ -360,7 +360,7 @@ html[data-fs="on"][data-fs-gothic] #fs-stats .fs-when-cell { border-radius: 0; }
 #fs-stats .fs-st-card:not(.fs-lead) { box-shadow: none; }
 
 /* Needs work column names */
-#fs-stats .fs-st-nhead { font-size: 11px; color: var(--st-muted); padding-top: 0 !important; padding-bottom: 2px !important; background: none !important; pointer-events: none; }
+#fs-stats .fs-st-nhead { font-size: 11px; color: var(--st-muted); padding: 0 12px 2px !important; margin: 0 !important; /* same box as the rows, so columns line up */ background: none !important; pointer-events: none; }
 #fs-stats .fs-st-nhead .fs-st-nval b { font-weight: 600; color: var(--st-muted); }
 #fs-stats .fs-st-ntrack-h { font-size: 11px; }
 
