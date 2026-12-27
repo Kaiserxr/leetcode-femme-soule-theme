@@ -434,10 +434,14 @@ var FS_ACH_API = (function () {
 
   function computeFromHistory(cache, days) {
     const res = {};
-    const add = (id, t) => {
+    // n = how many Accepted earned it; problems on which it was earned are
+    // counted too (p), so the card can say "×447 Accepted on 300 problems"
+    const seen = {};
+    const add = (id, t, sl) => {
       const ms = t * 1000;
       const o = res[id] || (res[id] = { n: 0, first: ms, last: ms });
       o.n++; o.first = Math.min(o.first, ms); o.last = Math.max(o.last, ms);
+      if (sl) (seen[id] || (seen[id] = new Set())).add(sl);
     };
     const once = (id, t) => { if (!res[id]) res[id] = { n: 1, first: t * 1000, last: t * 1000 }; };
     const localDay = (t) => new Date(t * 1000).toLocaleDateString("en-CA");
@@ -460,22 +464,22 @@ var FS_ACH_API = (function () {
           if (c === "R" || c === "C") err = true;
           continue;
         }
-        add("first-toast", t);
-        if (!ever) add("engagement-shot", t);
-        if (fails >= 5) add("satavodka", t);
-        if (tle) add("drunken-deception", t);
-        if (err) add("pukey", t);
-        if (p.d === "H") add("lucifabsinthe", t);
-        if (p.ac != null && p.ac < 40) add("leviavit", t);
-        if (new Date(t * 1000).getHours() < 5) add("hellspirytus", t);
+        add("first-toast", t, sl);
+        if (!ever) add("engagement-shot", t, sl);
+        if (fails >= 5) add("satavodka", t, sl);
+        if (tle) add("drunken-deception", t, sl);
+        if (err) add("pukey", t, sl);
+        if (p.d === "H") add("lucifabsinthe", t, sl);
+        if (p.ac != null && p.ac < 40) add("leviavit", t, sl);
+        if (new Date(t * 1000).getHours() < 5) add("hellspirytus", t, sl);
         const dm = cache.daily[utcDay(t).slice(0, 7)];
-        if (dm && dm[utcDay(t)] === sl) add("asmoretto", t);
+        if (dm && dm[utcDay(t)] === sl) add("asmoretto", t, sl);
         const pc = cache.pct[id];
-        if (pc != null && pc >= 0 && pc < 10) add("belphemead", t);
-        if (pc != null && pc >= 100) add("bunny", t);
-        if (kinds.size >= 3) add("pukey-kiss", t);
-        if (!firstDone && firstFail && t - firstFail >= 7 * 86400) add("one-night-stand", t);
-        if (count === 1 && p.d === "H") add("pandoras-box", t);
+        if (pc != null && pc >= 0 && pc < 10) add("belphemead", t, sl);
+        if (pc != null && pc >= 100) add("bunny", t, sl);
+        if (kinds.size >= 3) add("pukey-kiss", t, sl);
+        if (!firstDone && firstFail && t - firstFail >= 7 * 86400) add("one-night-stand", t, sl);
+        if (count === 1 && p.d === "H") add("pandoras-box", t, sl);
         if (!firstDone) { firstAc.push(t); firstDone = true; }
         const ld = localDay(t);
         if (!solvedToday.has(ld)) { solvedToday.add(ld); (perDay[ld] = perDay[ld] || []).push(t); }
@@ -498,6 +502,7 @@ var FS_ACH_API = (function () {
       run = i && sorted[i] === sorted[i - 1] + 1 ? run + 1 : 1;
       for (const a of FS_ACH) if (a.streak && run === a.streak) once(a.id, sorted[i] * 86400 + 43200);
     }
+    for (const id in seen) res[id].p = seen[id].size;
     return res;
   }
 
