@@ -16,7 +16,7 @@
   font-size: 16px;
   font-weight: 700;
 }
-#fs-stats .fs-st-head span { color: var(--st-ink); }
+#fs-stats .fs-st-head h2 { margin: 0; font: inherit; color: var(--st-ink); }
 #fs-stats .fs-st-logo { height: 30px; width: auto; filter: drop-shadow(0 2px 6px rgba(232,64,159,.5)); }
 #fs-stats .fs-st-head small { color: var(--st-muted); font-weight: 400; font-size: 12px; }
 
@@ -45,7 +45,7 @@
 }
 #fs-stats .fs-st-card { padding: 14px 16px; min-width: 0; }
 #fs-stats .fs-st-card.fs-wide { margin-bottom: 10px; }
-#fs-stats .fs-st-title { font-size: 13px; font-weight: 600; color: var(--st-muted); margin-bottom: 10px; }
+#fs-stats .fs-st-title { margin: 0 0 10px; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--st-muted); }
 
 /* SVG charts */
 #fs-stats .fs-st-svg { width: 100%; height: auto; display: block; overflow: visible; }
@@ -262,3 +262,11 @@
 #fs-stats .fs-rec-tile span { font-size: 12px; color: var(--st-ink); }
 #fs-stats .fs-rec-tile small { font-size: 11px; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-fs="on"][data-fs-gothic] #fs-stats .fs-rec-tile b { font-family: var(--fs-f-ui), sans-serif; letter-spacing: 0.02em; }
+
+/* history sync "Try again" */
+#fs-stats .fs-ach-retry {
+  margin-left: 4px; padding: 1px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 111, 181, 0.5); background: rgba(255, 111, 181, 0.12);
+  color: var(--st-ink); font: inherit;
+}
+#fs-stats .fs-ach-retry:hover { background: rgba(255, 111, 181, 0.24); }

@@ -221,7 +221,8 @@
     const activeDays = Object.keys(cal).length;
 
     const box = el("section", { id: "fs-stats", class: "mt-4" });
-    box.innerHTML = `<div class="fs-st-head"><img class="fs-st-logo" alt=""><span>More stats</span> <small>from Femme Soule Theme</small></div>`;
+    box.setAttribute("aria-label", "More stats from Femme Soule Theme");
+    box.innerHTML = `<div class="fs-st-head"><img class="fs-st-logo" alt=""><h2>More stats</h2> <small>from Femme Soule Theme</small></div>`;
     fsSetImg(box.querySelector(".fs-st-logo"), FS_ART.logo, 240);
 
     // Headline tiles
@@ -375,7 +376,12 @@
         ? "Show less"
         : `See more \u00b7 all ${rows.length} topics`;
       btn.textContent = label();
-      btn.addEventListener("click", () => { wrap.classList.toggle("fs-open"); btn.textContent = label(); });
+      btn.setAttribute("aria-expanded", String(wrap.classList.contains("fs-open")));
+      btn.addEventListener("click", () => {
+        wrap.classList.toggle("fs-open");
+        btn.textContent = label();
+        btn.setAttribute("aria-expanded", String(wrap.classList.contains("fs-open")));
+      });
       wrap.append(btn);
     }
     const foot = el("div", { class: "fs-st-foot" });
@@ -394,7 +400,7 @@
     const wrap = el("div", { class: "fs-st-acc" });
     for (const { key, color } of DIFF) {
       const rate = pct(ac[key].submissions, tot[key].submissions);
-      const row = el("div", { class: "fs-st-acc-row fs-stripe" });
+      const row = el("div", { class: "fs-st-acc-row fs-stripe", tabindex: "0" });
       row.innerHTML = `
         <div class="fs-st-acc-label"><span class="fs-dot" style="background:${color}"></span>${key}</div>
         <div class="fs-st-track"><div class="fs-st-fill" style="width:${rate}%;background:${color}"></div></div>
@@ -496,7 +502,10 @@
     const nice = niceMax(max);
     const bw = (W - P.l - P.r) / rows.length;
     const y = (v) => P.t + (1 - v / nice) * (H - P.t - P.b);
-    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "fs-st-svg" });
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "fs-st-svg", role: "img" });
+    // screen readers get one sentence instead of dozens of bars
+    const top = rows.reduce((b, r) => (r[1] > b[1] ? r : b), rows[0] || ["", 0, ""]);
+    svg.setAttribute("aria-label", rows.length ? `Bar chart, ${rows.length} bars. Highest: ${top[2] || top[0] + " " + top[1]}` : "Empty chart");
     for (const v of [0, nice / 2, nice]) {
       svg.append(svgEl("line", { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: "fs-grid" }));
       svg.append(svgText(P.l - 6, y(v) + 4, Math.round(v), "end"));
@@ -613,6 +622,8 @@
       t.querySelector("span").textContent = label;
       t.querySelector("small").textContent = sub;
       t.dataset.tip = tip;
+      if (!href) t.tabIndex = 0;
+      t.setAttribute("aria-label", `${big} ${label}, ${sub}. ${tip}`);
       wrap.append(t);
     };
     if (best) add(best.n, "most solved in a day", fmtDay(best.t * 1000), `${best.n} different problems solved on ${fmtDay(best.t * 1000)}`);
@@ -657,7 +668,10 @@
     const max = Math.max(1, ...grid.flat());
     const W = 300, H = 190, P = { l: 30, r: 4, t: 6, b: 20 };
     const cw = (W - P.l - P.r) / 24, ch = (H - P.t - P.b) / 7;
-    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "fs-st-svg fs-heat" });
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "fs-st-svg fs-heat", role: "img" });
+    let peak = [0, 0, 0], total = 0;
+    grid.forEach((row, di) => row.forEach((n, hr) => { total += n; if (n > peak[0]) peak = [n, di, hr]; }));
+    svg.setAttribute("aria-label", `Heatmap of ${total} Accepted submissions by day and hour. Busiest: ${DAYS[peak[1]]} ${new Date(2020, 0, 1, peak[2]).toLocaleTimeString(undefined, { hour: "numeric" })}, ${peak[0]} Accepted.`);
     grid.forEach((row, di) => {
       svg.append(svgText(P.l - 4, P.t + di * ch + ch / 2 + 3, DAYS[di], "end"));
       row.forEach((n, hr) => {
@@ -701,6 +715,8 @@
         t.querySelector("span").textContent = !st ? a.how
           : (a.once ? "" : "\u00d7" + st.n + " \u00b7 ") + (st.first ? "first " + fmt(st.first) : "earned before tracking");
         t.dataset.tip = st ? `\u201c${a.line}\u201d \u00b7 ${a.how}` : `Locked \u00b7 ${a.how}`;
+        t.tabIndex = 0;
+        t.setAttribute("aria-label", `${a.name}, ${st ? "unlocked" + (a.once ? "" : ", " + st.n + " times") : "locked"}. ${a.how}.`);
         return t;
       };
 
@@ -731,12 +747,16 @@
       const btn = el("button", { class: "fs-st-more", type: "button" });
       const label = () => wrap.classList.contains("fs-open") ? "Show less" : `See all ${FS_ACH.length} achievements`;
       btn.textContent = label();
-      btn.addEventListener("click", () => { wrap.classList.toggle("fs-open"); btn.textContent = label(); });
+      btn.setAttribute("aria-expanded", String(wrap.classList.contains("fs-open")));
+      btn.addEventListener("click", () => {
+        wrap.classList.toggle("fs-open");
+        btn.textContent = label();
+        btn.setAttribute("aria-expanded", String(wrap.classList.contains("fs-open")));
+      });
       body.append(btn);
     };
-    FS_ACH_API.backfill(solved, bestStreak).then((store) => {
-      render(store);
-      if (!user) return;
+    status.setAttribute("aria-live", "polite");
+    const runSync = () => {
       status.textContent = "Reading your full LeetCode history\u2026";
       FS_ACH_API.syncHistory(user, (msg) => { status.textContent = msg; })
         .then((r) => {
@@ -744,7 +764,18 @@
           const at = new Date(r.synced).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
           status.textContent = `Counted from your full history (${r.problems} problems), updated ${at}. Astaquila and Femme's advice count from when you installed the theme.`;
         })
-        .catch((e) => { status.textContent = "Couldn't read your full history right now (" + (e && e.message || e) + "). Showing what was recorded live."; });
+        .catch((e) => {
+          console.warn("[Femme Soule] history sync failed:", e);
+          status.textContent = "Couldn't read your full history just now, so these counts are only what was recorded live. LeetCode may be busy. ";
+          const again = el("button", { class: "fs-ach-retry", type: "button" });
+          again.textContent = "Try again";
+          again.addEventListener("click", runSync);
+          status.append(again);
+        });
+    };
+    FS_ACH_API.backfill(solved, bestStreak).then((store) => {
+      render(store);
+      if (user) runSync();
     });
     return wrap;
   }
@@ -755,11 +786,13 @@
     t.firstChild.textContent = big;
     t.lastChild.textContent = label;
     t.dataset.tip = tip;
+    t.tabIndex = 0;
+    t.setAttribute("aria-label", `${big} ${label}. ${tip}`);
     return t;
   }
   function card(title, body, extra, bow) {
     const c = el("div", { class: "fs-st-card" + (extra ? " fs-" + extra : "") });
-    const h = el("div", { class: "fs-st-title" });
+    const h = el("h3", { class: "fs-st-title" });
     h.textContent = title;
     c.append(h, body);
     if (bow) {
@@ -796,4 +829,16 @@
     tipEl.style.left = x + "px";
     tipEl.style.top = e.clientY - 36 + "px";
   });
+  // keyboard: show the same tooltip above whatever has focus
+  document.addEventListener("focusin", (e) => {
+    const target = e.target.closest && e.target.closest("#fs-stats [data-tip]");
+    if (!target) { if (tipEl) tipEl.style.opacity = 0; return; }
+    if (!tipEl) { tipEl = el("div", { id: "fs-tip" }); document.body.append(tipEl); }
+    tipEl.textContent = target.dataset.tip;
+    tipEl.style.opacity = 1;
+    const r = target.getBoundingClientRect();
+    tipEl.style.left = Math.max(8, Math.min(r.left, innerWidth - tipEl.offsetWidth - 8)) + "px";
+    tipEl.style.top = Math.max(8, r.top - tipEl.offsetHeight - 8) + "px";
+  });
+  document.addEventListener("focusout", () => { if (tipEl) tipEl.style.opacity = 0; });
 })();

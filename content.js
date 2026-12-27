@@ -41,13 +41,42 @@
     root.toggleAttribute("data-fs-stickers", !!settings.stickers);
     // Gothic UI: the wiki-style fonts, torn frames and brush buttons
     root.toggleAttribute("data-fs-gothic", !!settings.gothic);
-    root.style.setProperty("--fs-ui-dialog", `url("${FS_UI.dialog}")`);
-    root.style.setProperty("--fs-ui-frame", `url("${FS_UI.frame}")`);
-    root.style.setProperty("--fs-ui-brush", `url("${FS_UI.brush}")`);
-    root.style.setProperty("--fs-ui-brush-grey", `url("${FS_UI.brushGrey}")`);
-    root.style.setProperty("--fs-ui-mint", `url("${FS_UI.mint}")`);
+    setUiArt();
     if (settings.gothic) loadFonts();
   }
+
+  /* ---------- Gothic UI art (frames, brushes) ----------
+     The five textures come from the game wiki. The first time they load we
+     keep a copy in chrome.storage.local and use that copy from then on
+     (faster, and Gothic UI keeps working if the wiki moves or removes the
+     files). The copy is refreshed every two weeks when the wiki answers. */
+  const UI_VARS = { dialog: "--fs-ui-dialog", frame: "--fs-ui-frame", brush: "--fs-ui-brush", brushGrey: "--fs-ui-brush-grey", mint: "--fs-ui-mint" };
+  const UI_KEY = "fsUiCache", UI_MAX_AGE = 14 * 86400000;
+  let uiUrls = null; // blob: URLs made from the saved copy
+  function setUiArt() {
+    for (const k in UI_VARS) root.style.setProperty(UI_VARS[k], `url("${(uiUrls && uiUrls[k]) || FS_UI[k]}")`);
+  }
+  async function loadUiArt() {
+    const cache = await new Promise((r) => chrome.storage.local.get({ [UI_KEY]: null }, (o) => r(o[UI_KEY])));
+    if (cache && cache.files && Object.keys(UI_VARS).every((k) => cache.files[k])) {
+      uiUrls = {};
+      for (const k in UI_VARS) uiUrls[k] = URL.createObjectURL(await (await fetch(cache.files[k])).blob());
+      setUiArt();
+      if (Date.now() - cache.t < UI_MAX_AGE) return;
+    }
+    // (re)download through the wiki's image service, which allows reading the file
+    try {
+      const files = {};
+      for (const k in UI_VARS) {
+        const r = await fetch("https://img.wikily.gg/unsafe/" + btoa(FS_UI[k]));
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const blob = await r.blob();
+        files[k] = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+      }
+      chrome.storage.local.set({ [UI_KEY]: { t: Date.now(), files } });
+    } catch (e) { console.warn("[Femme Soule] couldn't save the frame art for offline use:", e); }
+  }
+  loadUiArt();
 
   // Amarante (headings), Alegreya (titles), Oswald (buttons/nav), Nunito (text)
   function loadFonts() {
@@ -236,7 +265,7 @@
     box.innerHTML = `
       <div class="fs-bubble"></div>
       <img alt="" draggable="false" src="${url("images/mascot-" + pick(FS_MASCOTS) + ".webp")}">
-      <button class="fs-close" title="Hide until this tab is closed">&times;</button>`;
+      <button class="fs-close" type="button" title="Hide until this tab is closed" aria-label="Hide the mascot until this tab is closed">&times;</button>`;
     const bubble = box.querySelector(".fs-bubble");
     bubble.textContent = pick(LINES);
     box.querySelector(".fs-close").addEventListener("click", () => {
@@ -338,6 +367,7 @@
         row.querySelector("i").textContent = a.line;
         list.appendChild(row);
       });
+      announce("Accepted. " + show.map((a) => (a.isNew ? "New achievement: " : "") + a.name + ", " + a.line).join(". "));
       if (show.length > 3) {
         const more = document.createElement("div");
         more.className = "fs-cheer-more";
@@ -347,6 +377,29 @@
       stay = 3600 + Math.min(show.length, 3) * 700;
       close();
     });
+  }
+  // One hidden live region for screen readers: verdicts and achievements are
+  // read out (the pop-ups themselves are decoration and come and go).
+  function announce(text) {
+    let r = document.getElementById("fs-announcer");
+    if (!r) {
+      r = document.createElement("div");
+      r.id = "fs-announcer";
+      r.setAttribute("role", "status");
+      r.setAttribute("aria-live", "polite");
+      document.body.appendChild(r);
+    }
+    r.textContent = "";
+    setTimeout(() => { r.textContent = text; }, 50); // a change is what gets announced
+  }
+  // close after `ms`, but not while the pointer rests on it
+  function autoClose(el, ms) {
+    let left = ms, start = Date.now(), timer = 0;
+    const close = () => { el.classList.add("fs-out"); setTimeout(() => el.remove(), 500); };
+    const run = () => { start = Date.now(); timer = setTimeout(close, left); };
+    el.addEventListener("mouseenter", () => { clearTimeout(timer); left = Math.max(1200, left - (Date.now() - start)); });
+    el.addEventListener("mouseleave", run);
+    run();
   }
   function verdictToast(verdict) {
     if (!settings.enabled || !settings.celebrate) return;
@@ -359,8 +412,8 @@
     t.querySelector("b").textContent = v.title;
     t.querySelector("span").textContent = v.line;
     document.body.appendChild(t);
-    setTimeout(() => t.classList.add("fs-out"), 3800);
-    setTimeout(() => t.remove(), 4300);
+    announce(`${verdict}. ${v.title}: ${v.line}`);
+    autoClose(t, 3800);
   }
 
   /* ---------- after you press Submit ----------
@@ -549,7 +602,7 @@
     const box = document.createElement("div");
     box.id = "fs-pick";
     box.innerHTML = `
-      <button class="fs-pick-card" type="button" title="Draw a card">
+      <button class="fs-pick-card" type="button" title="Draw a card" tabindex="-1" aria-hidden="true">
         <span class="fs-pick-inner">
           <img class="fs-pick-back" alt="">
           <img class="fs-pick-face" alt="">
@@ -557,7 +610,7 @@
       </button>
       <div class="fs-pick-text">
         <b>Femme's Pick</b>
-        <span class="fs-pick-msg">Draw a card: a random problem you haven't started, from your weakest topics.</span>
+        <span class="fs-pick-msg" aria-live="polite">Draw a card: a random problem you haven't started, from your weakest topics.</span>
         <a class="fs-pick-go" hidden></a>
         <button class="fs-pick-draw" type="button">Draw a card</button>
       </div>`;
@@ -573,8 +626,7 @@
       msg.textContent = "Shuffling...";
       const face = FS_ART.cards[Math.floor(Math.random() * FS_ART.cards.length)];
       fsSetImg(box.querySelector(".fs-pick-face"), face.url, 200);
-      let err = "";
-      const pick = await drawProblem().catch((e) => { err = String(e && e.message || e); console.warn("[Femme Soule] pick failed:", e); return null; });
+      const pick = await drawProblem().catch((e) => { console.warn("[Femme Soule] pick failed:", e); return null; });
       card.classList.add("fs-flipped");
       if (pick) {
         msg.textContent = `${face.name} \u00b7 from ${pick.topic.name}`;
@@ -584,7 +636,8 @@
         go.hidden = false;
         btn.textContent = "Draw again";
       } else {
-        msg.textContent = "The deck came up empty. Try again in a moment." + (err ? " (" + err + ")" : "");
+        msg.textContent = "Couldn't draw a card: LeetCode didn't answer. Check you're signed in, then try again.";
+        btn.textContent = "Try again";
       }
       busy = false;
     }
@@ -650,9 +703,9 @@
     g.innerHTML = `
       <div class="fs-gallery-frame"><img alt=""></div>
       <div class="fs-gallery-plate">
-        <button class="fs-gal-prev" type="button" title="Previous ending">\u2039</button>
+        <button class="fs-gal-prev" type="button" title="Previous ending" aria-label="Previous ending">\u2039</button>
         <div class="fs-gal-text"><b></b><span></span></div>
-        <button class="fs-gal-next" type="button" title="Next ending">\u203a</button>
+        <button class="fs-gal-next" type="button" title="Next ending" aria-label="Next ending">\u203a</button>
       </div>
       <button class="fs-gal-use" type="button">Use as background</button>`;
     const show = () => {

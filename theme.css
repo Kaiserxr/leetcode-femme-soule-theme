@@ -588,7 +588,7 @@ html[data-fs="on"][data-fs-gothic] .fs-gallery b {
 }
 /* small headings */
 html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-title,
-html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-head span {
+html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-head h2 {
   font-family: var(--fs-f-head) !important;
   font-weight: 400 !important;
   letter-spacing: 0.04em;
@@ -856,3 +856,38 @@ html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] pre *
 /* LeetCode makes every <img> a block, which ignores text-align: centre the
    cheer picture over the ACCEPTED text and the achievement rows */
 #fs-cheer > img { display: block; margin: 0 auto; }
+
+/* ---------- keyboard focus ----------
+   A visible ring on everything you can click or type into, in the theme's
+   pink with a dark halo so it reads on light art and on dark panels alike.
+   The code editors draw their own cursor, so they're left alone. */
+html[data-fs="on"] :is(a, button, input, select, textarea, summary, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible:not(.monaco-editor *):not(.cm-editor *) {
+  outline: 2px solid #ff9bcb !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(20, 8, 22, 0.85) !important;
+}
+/* brush buttons have no box edge, so the ring sits a little further out */
+html[data-fs="on"][data-fs-gothic] :is(.fs-st-more, .fs-pick-draw, .fs-gal-use, [data-e2e-locator="console-submit-button"], [data-e2e-locator="console-run-button"]):focus-visible {
+  outline-offset: 4px !important;
+}
+
+/* screen-reader announcer for verdicts and achievements */
+#fs-announcer {
+  position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- reduced motion ----------
+   Same information, no movement: pop-ups fade in place, nothing bounces,
+   wiggles, flips or slides. */
+@keyframes fs-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #fs-cheer { animation: fs-fade-in 0.2s ease-out !important; }
+  #fs-cheer img { animation: none !important; }
+  #fs-cheer.fs-out, #fs-toast.fs-out { transform: none !important; transition: opacity 0.3s ease-out !important; }
+  #fs-cheer .fs-cheer-list .fs-cheer-ach { animation: fs-fade-in 0.2s ease-out forwards !important; }
+  #fs-toast { animation: fs-fade-in 0.2s ease-out !important; }
+  #fs-mascot, #fs-mascot.fs-wiggle, #fs-mascot img { animation: none !important; }
+  #fs-pick .fs-pick-inner { transition: none !important; }
+  #fs-stats .fs-st-nrow, #fs-tip { transition: none !important; }
+}
