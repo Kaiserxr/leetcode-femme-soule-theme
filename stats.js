@@ -648,6 +648,8 @@
 
   function recordsView(h, ctx) {
     const perDay = {};
+    const perWeek = {}; // local Monday -> different problems Accepted that week
+    const monday = (t) => { const d = new Date(t * 1000); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
     const days = new Set(Object.keys(ctx.cal).map((t) => Math.floor(Number(t) / 86400)));
     let hardest = null, stubborn = null, comeback = 0;
     for (const sl in h.problems) {
@@ -659,6 +661,8 @@
         if (firstAc === null) firstAc = t;
         const ld = new Date(t * 1000).toLocaleDateString("en-CA");
         if (!seen.has(ld)) { seen.add(ld); (perDay[ld] = perDay[ld] || []).push(t); }
+        const wk = monday(t).toLocaleDateString("en-CA");
+        (perWeek[wk] = perWeek[wk] || new Set()).add(sl);
       }
       if (firstAc === null) continue;
       if (fails > 0) comeback++;
@@ -667,6 +671,8 @@
     }
     let best = null;
     for (const d in perDay) if (!best || perDay[d].length > best.n) best = { d, n: perDay[d].length, t: perDay[d][0] };
+    let bestWeek = null;
+    for (const w in perWeek) if (!bestWeek || perWeek[w].size > bestWeek.n) bestWeek = { w, n: perWeek[w].size };
     const sorted = [...days].sort((a, b) => a - b);
     let run = 0, top = { len: 0, end: 0 };
     sorted.forEach((d, i) => {
@@ -690,6 +696,11 @@
       wrap.append(t);
     };
     if (best) add(best.n, "most solved in a day", fmtDay(best.t * 1000), `${best.n} different problems solved on ${fmtDay(best.t * 1000)}`);
+    if (bestWeek) {
+      const wd = new Date(bestWeek.w + "T12:00:00");
+      const wl = wd.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      add(bestWeek.n + " problems", "best week", `week of ${wl}`, `${bestWeek.n} different problems Accepted in the week starting Monday ${wl}`);
+    }
     if (top.len) add(top.len + " days", "longest streak", `${utc(top.end - top.len + 1)} \u2013 ${utc(top.end)}`, "Most days in a row with a submission");
     if (hardest) add(hardest.ac.toFixed(1) + "%", "rarest solve: lowest acceptance", prettySlug(hardest.sl), `The solved problem with the lowest acceptance rate: ${prettySlug(hardest.sl)} (${hardest.ac.toFixed(1)}%)`, `/problems/${hardest.sl}/`);
     if (stubborn && stubborn.fails) add(stubborn.fails + 1 + " tries", "most stubborn solve", prettySlug(stubborn.sl), `${prettySlug(stubborn.sl)}: ${stubborn.fails} failed submissions before your first Accepted`, `/problems/${stubborn.sl}/`);
