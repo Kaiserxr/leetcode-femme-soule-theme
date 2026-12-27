@@ -110,7 +110,7 @@ var FS_ACH_API = (function () {
       questionSubmissionList(offset: 0, limit: 40, questionSlug: $s) { submissions { id statusDisplay timestamp } }
     }`, { s: slug });
     const list = j.data && j.data.questionSubmissionList && j.data.questionSubmissionList.submissions;
-    if (!list) return null;
+    if (!list) throw new Error((j.errors && j.errors[0] && j.errors[0].message) || "no submission list");
     const subs = list.slice().sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
     const t = { fails: 0, tle: false, err: false, acId: null, everFailed: false };
     // skip the Accepted you just got (if LeetCode has it listed already)
@@ -142,7 +142,13 @@ var FS_ACH_API = (function () {
   async function onAccepted(slug) {
     const now = Date.now();
     const tries = await note(slug, () => {});
-    const remote = await triesFromLeetCode(slug, now).catch(() => null);
+    // LeetCode sometimes refuses requests for a moment right after a submit,
+    // so try the history up to 3 times
+    let remote = null, remoteErr = "";
+    for (let i = 0; i < 3 && !remote; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 1500));
+      remote = await triesFromLeetCode(slug, now).catch((e) => { remoteErr = String(e && e.message || e); return null; });
+    }
     if (remote) {
       tries.fails = Math.max(tries.fails || 0, remote.fails);
       tries.tle = tries.tle || remote.tle;
@@ -220,6 +226,12 @@ var FS_ACH_API = (function () {
         }
       } catch (e) { console.warn("[Femme Soule] achievements:", e); }
     }
+
+    // what this check saw, for tracking down a missed achievement
+    // (console, and chrome.storage.local "fsAchLast")
+    const seen = { at: new Date(now).toISOString(), slug, remote, remoteErr, local: { ...tries }, earned: [...new Set(earned)] };
+    console.info("[Femme Soule] achievements check", seen);
+    chrome.storage.local.set({ fsAchLast: seen });
 
     const got = await grant([...new Set(earned)], now);
     // best first: new unlocks, then the rarer ones

@@ -376,6 +376,7 @@
       if (!sawOldResultGo) return; // this is the old result, still on screen
       submittedAt = 0; // one verdict per submit, whatever it is
       const slug = problemSlug();
+      console.info("[Femme Soule] verdict", verdict, slug);
       if (verdict === "Accepted") celebrate(slug);
       else {
         if (slug) FS_ACH_API.onFail(slug, verdict);
