@@ -51,16 +51,23 @@ $("stickers").addEventListener("change", (e) => save({ stickers: e.target.checke
 $("souls").addEventListener("change", (e) => save({ souls: e.target.checked }));
 $("gothic").addEventListener("change", (e) => save({ gothic: e.target.checked }));
 $("focus").addEventListener("change", (e) => save({ focus: e.target.value }));
-$("logo").src = FS_ART.logo;
-$("logo").onerror = () => { $("logo").replaceWith(Object.assign(document.createElement("h1"), { textContent: "Femme Soule" })); };
+fsSetImg($("logo"), FS_ART.logo, 480, () => { $("logo").replaceWith(Object.assign(document.createElement("h1"), { textContent: "Femme Soule" })); });
 $("random").addEventListener("click", () => { save({ bg: "random" }); mark("random"); });
-$("dim").addEventListener("input", (e) => {
-  const v = parseFloat(e.target.value);
-  showPct("dimval", v);
-  save({ dim: v });
-});
-$("glass").addEventListener("input", (e) => {
-  const v = parseFloat(e.target.value);
-  showPct("glassval", v);
-  save({ glass: v });
-});
+// Sliders: while dragging, preview through chrome.storage.local (no write
+// limit; open tabs update live). Save to synced settings once, on release,
+// since sync allows only ~120 writes a minute.
+let live = {}, liveQueued = false;
+function preview(key, v) {
+  live[key] = v;
+  if (liveQueued) return;
+  liveQueued = true;
+  requestAnimationFrame(() => { liveQueued = false; chrome.storage.local.set({ fsLive: { ...live, t: Date.now() } }); });
+}
+for (const [id, label] of [["dim", "dimval"], ["glass", "glassval"]]) {
+  $(id).addEventListener("input", (e) => {
+    const v = parseFloat(e.target.value);
+    showPct(label, v);
+    preview(id, v);
+  });
+  $(id).addEventListener("change", (e) => save({ [id]: parseFloat(e.target.value) }));
+}
