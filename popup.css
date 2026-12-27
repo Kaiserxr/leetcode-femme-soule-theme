@@ -62,7 +62,9 @@ input[type="range"] { width: 100%; accent-color: #ff6fb5; }
 .toggles input { accent-color: #ff6fb5; width: 15px; height: 15px; }
 
 .switch { position: relative; width: 42px; height: 24px; }
-.switch input { display: none; }
+/* hidden visually but still a real checkbox: Tab reaches it, Space toggles it */
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.switch input:focus-visible + span { outline: 2px solid #ff9bcb; outline-offset: 2px; }
 .switch span {
   position: absolute; inset: 0;
   border-radius: 999px;
@@ -97,3 +99,8 @@ footer { margin-top: 6px; color: #8f7088; font-size: 10px; text-align: center; }
   background: #1c0e1d; color: #ffd6ea; border: 1px solid #6b2a52; border-radius: 6px;
   padding: 2px 6px; font: inherit; cursor: pointer;
 }
+
+/* keyboard focus everywhere in the popup */
+:is(button, input, select, a):focus-visible { outline: 2px solid #ff9bcb; outline-offset: 2px; }
+input[type="range"]:focus-visible { outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .switch span::after { transition: none; } }
