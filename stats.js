@@ -477,7 +477,9 @@
     const thisMonday = today - ((new Date(today * 1000).getUTCDay() + 6) % 7) * 86400;
     // start at your first active week (but show at least 12 weeks, at most 52)
     const firstTs = Math.min(...Object.keys(cal).map(Number).filter((t) => t > thisMonday - 51 * WEEK), Infinity);
-    const span = firstTs === Infinity ? 12 : Math.min(52, Math.max(12, Math.floor((thisMonday - firstTs) / WEEK) + 2));
+    // plus a few empty weeks before you started: that's where Femme (plush) waits
+    const LEAD = 6;
+    const span = firstTs === Infinity ? 12 : Math.min(52, Math.max(12, Math.floor((thisMonday - firstTs) / WEEK) + 2 + LEAD));
     const start = thisMonday - (span - 1) * WEEK;
     const weeks = Array.from({ length: span }, (_, i) => ({ t: start + i * WEEK, n: 0 }));
     for (const [ts, n] of Object.entries(cal)) {
@@ -503,7 +505,8 @@
       run = w.n === 0 ? run + 1 : 0;
       if (run > best.len) best = { start: i - run + 1, len: run };
     });
-    if (best.len >= 8) {
+    const lead = best.start === 0; // the empty weeks before your first submission
+    if (best.len >= 4) {
       const H = 170, P = { l: 30, r: 6, t: 10, b: 22 };
       const bw = (W - P.l - P.r) / weeks.length;
       const cx = P.l + (best.start + best.len / 2) * bw;
@@ -514,10 +517,10 @@
         preserveAspectRatio: "xMidYMax meet", class: "fs-gap-plush"
       });
       const from = fmt(weeks[best.start].t), to = fmt(weeks[best.start + best.len - 1].t);
-      const cap = svgText(cx, P.t + 8, "Femme kept your seat warm \u2661", "middle");
+      const cap = svgText(cx, P.t + 8, lead ? "Femme was waiting for you \u2661" : "Femme kept your seat warm \u2661", "middle");
       cap.setAttribute("class", "fs-axis fs-gap-cap");
       const hit = svgEl("rect", { x: P.l + best.start * bw, y: P.t, width: best.len * bw, height: H - P.t - P.b, fill: "transparent" });
-      hit.dataset.tip = `No submissions from ${from} to ${to} (${best.len} weeks)`;
+      hit.dataset.tip = lead ? `Before your first submission (week of ${fmt(weeks[best.len].t)})` : `No submissions from ${from} to ${to} (${best.len} weeks)`;
       svg.append(img, cap, hit);
     }
     return svg;
