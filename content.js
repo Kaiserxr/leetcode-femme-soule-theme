@@ -343,28 +343,70 @@
     setTimeout(() => t.remove(), 4300);
   }
 
-  // Only celebrate a result that comes right after YOU press Submit.
-  // (LeetCode also shows "Accepted" when you reopen the result tab or look at
-  // an old submission, and that shouldn't count.)
+  /* ---------- after you press Submit ----------
+     Two ways to learn the verdict, and each submit is handled once:
+     1. LeetCode's own data: ask for your newest submission on this problem
+        every 1.5 s until it has a result. Catches everything (a Time Limit
+        Exceeded never shows the result box below) and works on quest pages.
+     2. The result box on the page, for an instant Accepted cheer.
+     Old results (reopening a submission tab) never count: only a submission
+     made after you pressed Submit. */
   let submittedAt = 0;
-  let sawOldResultGo = false; // the previous result has to disappear first
-  const SUBMIT_WINDOW = 2 * 60 * 1000; // a verdict must arrive within 2 minutes
+  let sawOldResultGo = false; // the previous result box has to go away first
+  let submitToken = 0, handledToken = 0;
+  const SUBMIT_WINDOW = 3 * 60 * 1000; // a verdict must arrive within 3 minutes
 
+  function onSubmit() {
+    submittedAt = Date.now();
+    sawOldResultGo = false;
+    const token = ++submitToken;
+    const slug = problemSlug();
+    if (slug) setTimeout(() => pollSubmission(token, slug, submittedAt), 1500);
+  }
   document.addEventListener("click", (e) => {
-    if (e.target.closest && e.target.closest('[data-e2e-locator="console-submit-button"]')) {
-      submittedAt = Date.now();
-      sawOldResultGo = false;
-    }
+    if (e.target.closest && e.target.closest('[data-e2e-locator="console-submit-button"]')) onSubmit();
   }, true);
   // LeetCode's keyboard shortcut for Submit is Ctrl+Enter (Cmd+Enter on Mac)
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-      submittedAt = Date.now();
-      sawOldResultGo = false;
-    }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) onSubmit();
   }, true);
 
-  // LeetCode shows the verdict in an element with this test id after you submit.
+  function handleVerdict(verdict, token, via) {
+    if (token !== submitToken || handledToken === token) return; // already handled, or a newer submit
+    handledToken = token;
+    submittedAt = 0;
+    const slug = problemSlug();
+    console.info("[Femme Soule] verdict", verdict, slug, "via", via);
+    if (verdict === "Accepted") celebrate(slug);
+    else {
+      if (slug) FS_ACH_API.onFail(slug, verdict);
+      verdictToast(verdict);
+    }
+  }
+
+  async function pollSubmission(token, slug, since) {
+    const Q = `query fsLatest($s: String!) {
+      questionSubmissionList(offset: 0, limit: 5, questionSlug: $s) { submissions { statusDisplay timestamp } }
+    }`;
+    for (let i = 0; i < 120; i++) { // up to ~3 minutes: TLEs can take a while to judge
+      if (token !== submitToken || handledToken === token) return;
+      try {
+        const r = await fetch("/graphql/", {
+          method: "POST", credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ query: Q, variables: { s: slug } })
+        }).then((x) => x.json());
+        const list = (r.data && r.data.questionSubmissionList && r.data.questionSubmissionList.submissions) || [];
+        const mine = list.find((x) => Number(x.timestamp) * 1000 >= since - 10000);
+        if (mine && mine.statusDisplay && !/pending|judging/i.test(mine.statusDisplay)) {
+          handleVerdict(mine.statusDisplay, token, "leetcode");
+          return;
+        }
+      } catch (e) { /* try again next round */ }
+      await new Promise((res) => setTimeout(res, 1500));
+    }
+  }
+
   function watchVerdicts() {
     if (!document.body) { document.addEventListener("DOMContentLoaded", watchVerdicts, { once: true }); return; }
     new MutationObserver(() => {
@@ -374,14 +416,7 @@
       const verdict = el ? el.textContent.trim() : "";
       if (!verdict || /pending|judging/i.test(verdict)) { sawOldResultGo = true; return; } // still waiting
       if (!sawOldResultGo) return; // this is the old result, still on screen
-      submittedAt = 0; // one verdict per submit, whatever it is
-      const slug = problemSlug();
-      console.info("[Femme Soule] verdict", verdict, slug);
-      if (verdict === "Accepted") celebrate(slug);
-      else {
-        if (slug) FS_ACH_API.onFail(slug, verdict);
-        verdictToast(verdict);
-      }
+      handleVerdict(verdict, submitToken, "page");
     }).observe(document.body, { childList: true, subtree: true });
   }
 
@@ -392,7 +427,8 @@
      Not on the problem page, where space is tight. */
   function isProblemPage() { return /^\/problems\//.test(location.pathname); }
   function problemSlug() {
-    const m = location.pathname.match(/^\/problems\/([^/]+)/);
+    const m = location.pathname.match(/^\/problems\/([^/]+)/) ||
+              location.pathname.match(/^\/quest\/[^/]+\/quiz\/([^/]+)/); // quest quiz pages
     return m ? m[1] : null;
   }
   // Quest quiz pages (/quest/.../quiz/...) are one long page with no panels,
