@@ -247,3 +247,5 @@
 #fs-stats .fs-ach.fs-open .fs-ach-full { display: block; }
 #fs-stats .fs-ach.fs-open .fs-ach-shelf { display: none; }
 #fs-stats .fs-ach .fs-st-more { margin-top: 10px; }
+/* achievements: full-history sync status line */
+#fs-stats .fs-ach-sync { margin-top: 8px; font-size: 11px; color: var(--st-muted); opacity: 0.85; }

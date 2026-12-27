@@ -254,5 +254,208 @@ var FS_ACH_API = (function () {
     return store;
   }
 
-  return { onOpen, onFail, onAccepted, backfill, load: () => sync("fsAch", {}) };
+  /* ---------------- full history ----------------
+     On your own profile, read your whole LeetCode history once and work out
+     every achievement that history can prove, with real dates: milestones,
+     streaks, Drunken Deception and the rest. After the first run only
+     problems you've submitted to since are fetched again (cached in
+     chrome.storage.local). Astaquila (needs the time you opened a problem)
+     and Femme's advice stay live-only. */
+  const FROM_HISTORY = ["first-toast", "engagement-shot", "lucifabsinthe", "leviavit", "satavodka",
+    "drunken-deception", "pukey", "asmoretto", "hellspirytus", "belphemead", "mammotreau",
+    "beelzebourbon", "silver-key", "golden-key", "delirium", "riveder-le-stelle", "lussuria",
+    "paradise-lost", "perdition"];
+  const CODE = { "Accepted": "A", "Time Limit Exceeded": "T", "Wrong Answer": "W", "Runtime Error": "R",
+    "Compile Error": "C", "Memory Limit Exceeded": "M", "Output Limit Exceeded": "O" };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function gqlRetry(query, variables) {
+    let last;
+    for (let i = 0; i < 4; i++) {
+      if (i) await sleep(1500 * i);
+      try {
+        const j = await gql(query, variables);
+        if (j.data) return j;
+        last = new Error((j.errors && j.errors[0] && j.errors[0].message) || "no data");
+      } catch (e) { last = e; }
+    }
+    throw last;
+  }
+  // run jobs a few at a time so LeetCode doesn't start refusing requests
+  async function pool(items, size, fn) {
+    let i = 0;
+    await Promise.all(Array.from({ length: size }, async () => {
+      while (i < items.length) { const it = items[i++]; await fn(it); await sleep(120); }
+    }));
+  }
+
+  let syncing = null;
+  function syncHistory(user, progress) {
+    if (!syncing) syncing = doSync(user, progress || (() => {})).finally(() => { syncing = null; });
+    return syncing;
+  }
+
+  async function doSync(user, progress) {
+    const key = "fsHist_" + user;
+    const cache = await local(key, null) || { problems: {}, pct: {}, daily: {}, synced: 0 };
+    const save = () => new Promise((r) => chrome.storage.local.set({ [key]: cache }, r));
+
+    // 1. every problem you've solved, with when you last submitted to it
+    progress("Finding your solved problems\u2026");
+    const LQ = `query fsHistList($f: UserProgressQuestionListInput) {
+      userProgressQuestionList(filters: $f) { totalNum questions { titleSlug difficulty lastSubmittedAt } }
+    }`;
+    const solved = [];
+    for (let skip = 0, total = 1; skip < total && skip < 10000; skip += 100) {
+      const l = (await gqlRetry(LQ, { f: { skip, limit: 100, questionStatus: "SOLVED" } })).data.userProgressQuestionList;
+      total = l.totalNum;
+      solved.push(...l.questions);
+    }
+
+    // 2. submissions of problems that are new or changed since last time
+    const todo = solved.filter((q) => !cache.problems[q.titleSlug] || cache.problems[q.titleSlug].last !== q.lastSubmittedAt);
+    const SQ = `query fsHistSubs($s: String!, $o: Int!) {
+      questionSubmissionList(offset: $o, limit: 40, questionSlug: $s) { hasNext submissions { id statusDisplay timestamp } }
+    }`;
+    let done = 0;
+    await pool(todo, 3, async (q) => {
+      const subs = [];
+      for (let o = 0; o < 2000; o += 40) {
+        const l = (await gqlRetry(SQ, { s: q.titleSlug, o })).data.questionSubmissionList;
+        for (const x of l.submissions) subs.push([Number(x.timestamp), CODE[x.statusDisplay] || "X", x.statusDisplay === "Accepted" ? Number(x.id) : 0]);
+        if (!l.hasNext) break;
+      }
+      subs.sort((a, b) => a[0] - b[0]);
+      const old = cache.problems[q.titleSlug] || {};
+      cache.problems[q.titleSlug] = { last: q.lastSubmittedAt, d: (q.difficulty || "")[0] || "", ac: old.ac, subs };
+      if (++done % 20 === 0) { progress(`Reading your submissions\u2026 ${done} / ${todo.length} problems`); await save(); }
+    });
+    await save();
+
+    // 3. acceptance rates (for Leviavit), 25 problems per request
+    const needAc = Object.keys(cache.problems).filter((sl) => cache.problems[sl].ac == null);
+    for (let i = 0; i < needAc.length; i += 25) {
+      const part = needAc.slice(i, i + 25);
+      const q = "query fsHistAc {" + part.map((sl, k) => `p${k}: question(titleSlug: ${JSON.stringify(sl)}) { acRate }`).join(" ") + "}";
+      const j = await gqlRetry(q, {});
+      part.forEach((sl, k) => { cache.problems[sl].ac = j.data[`p${k}`] ? j.data[`p${k}`].acRate : 100; });
+      progress(`Checking acceptance rates\u2026 ${Math.min(i + 25, needAc.length)} / ${needAc.length}`);
+    }
+
+    // 4. runtime percentiles of every Accepted (for Belphemead); kept once known
+    const needPct = [];
+    for (const sl in cache.problems) for (const s of cache.problems[sl].subs) if (s[1] === "A" && s[2] && cache.pct[s[2]] == null) needPct.push(s[2]);
+    done = 0;
+    const PQ = `query fsHistPct($id: Int!) { submissionDetails(submissionId: $id) { runtimePercentile } }`;
+    await pool(needPct, 3, async (id) => {
+      try {
+        const d = (await gqlRetry(PQ, { id })).data.submissionDetails;
+        cache.pct[id] = d && typeof d.runtimePercentile === "number" ? Math.round(d.runtimePercentile * 10) / 10 : -1;
+      } catch (e) { /* try again next sync */ }
+      if (++done % 25 === 0) { progress(`Checking runtimes\u2026 ${done} / ${needPct.length}`); await save(); }
+    });
+    await save();
+
+    // 5. Daily Challenges for every month you've been active (past months never change)
+    let first = Infinity;
+    for (const sl in cache.problems) for (const s of cache.problems[sl].subs) first = Math.min(first, s[0]);
+    if (first < Infinity) {
+      const d = new Date(first * 1000), now = new Date();
+      const thisMonth = now.toISOString().slice(0, 7);
+      for (let y = d.getUTCFullYear(), m = d.getUTCMonth() + 1; y < now.getUTCFullYear() || (y === now.getUTCFullYear() && m <= now.getUTCMonth() + 1); m === 12 ? (y++, m = 1) : m++) {
+        const ym = `${y}-${String(m).padStart(2, "0")}`;
+        if (cache.daily[ym] && ym !== thisMonth) continue;
+        const j = await gqlRetry(`query fsHistDaily($y: Int!, $m: Int!) { dailyCodingChallengeV2(year: $y, month: $m) { challenges { date question { titleSlug } } } }`, { y, m });
+        const map = {};
+        for (const c of j.data.dailyCodingChallengeV2.challenges) map[c.date] = c.question.titleSlug;
+        cache.daily[ym] = map;
+      }
+    }
+
+    // 6. calendar days for streaks (every year you've been active)
+    const CQ = `query fsHistCal($u: String!, $y: Int) { matchedUser(username: $u) { userCalendar(year: $y) { activeYears submissionCalendar } } }`;
+    const cur = (await gqlRetry(CQ, { u: user, y: null })).data.matchedUser.userCalendar;
+    const days = new Set();
+    for (const y of cur.activeYears || []) {
+      const cal = (await gqlRetry(CQ, { u: user, y })).data.matchedUser.userCalendar;
+      for (const t of Object.keys(JSON.parse(cal.submissionCalendar || "{}"))) days.add(Math.floor(Number(t) / 86400));
+    }
+    for (const sl in cache.problems) for (const s of cache.problems[sl].subs) days.add(Math.floor(s[0] / 86400));
+
+    cache.synced = Date.now();
+    await save();
+
+    // 7. work out the achievements and store them
+    const result = computeFromHistory(cache, days);
+    const store = await sync("fsAch", {});
+    for (const id of FROM_HISTORY) {
+      if (result[id]) store[id] = result[id];
+      else delete store[id];
+    }
+    await new Promise((r) => chrome.storage.sync.set({ fsAch: store }, r));
+    return { store, synced: cache.synced, problems: Object.keys(cache.problems).length };
+  }
+
+  function computeFromHistory(cache, days) {
+    const res = {};
+    const add = (id, t) => {
+      const ms = t * 1000;
+      const o = res[id] || (res[id] = { n: 0, first: ms, last: ms });
+      o.n++; o.first = Math.min(o.first, ms); o.last = Math.max(o.last, ms);
+    };
+    const once = (id, t) => { if (!res[id]) res[id] = { n: 1, first: t * 1000, last: t * 1000 }; };
+    const localDay = (t) => new Date(t * 1000).toLocaleDateString("en-CA");
+    const utcDay = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+    const firstAc = [];           // first Accepted time of each problem (milestones)
+    const perDay = {};            // local day -> [time of each new problem solved that day]
+
+    for (const sl in cache.problems) {
+      const p = cache.problems[sl];
+      let fails = 0, tle = false, err = false, ever = false, firstDone = false;
+      const solvedToday = new Set();
+      for (const [t, c, id] of p.subs) {
+        if (c !== "A") {
+          fails++; ever = true;
+          if (c === "T") tle = true;
+          if (c === "R" || c === "C") err = true;
+          continue;
+        }
+        add("first-toast", t);
+        if (!ever) add("engagement-shot", t);
+        if (fails >= 5) add("satavodka", t);
+        if (tle) add("drunken-deception", t);
+        if (err) add("pukey", t);
+        if (p.d === "H") add("lucifabsinthe", t);
+        if (p.ac != null && p.ac < 40) add("leviavit", t);
+        if (new Date(t * 1000).getHours() < 5) add("hellspirytus", t);
+        const dm = cache.daily[utcDay(t).slice(0, 7)];
+        if (dm && dm[utcDay(t)] === sl) add("asmoretto", t);
+        const pc = cache.pct[id];
+        if (pc != null && pc >= 0 && pc < 10) add("belphemead", t);
+        if (!firstDone) { firstAc.push(t); firstDone = true; }
+        const ld = localDay(t);
+        if (!solvedToday.has(ld)) { solvedToday.add(ld); (perDay[ld] = perDay[ld] || []).push(t); }
+        fails = 0; tle = false; err = false;
+      }
+    }
+    // 3 / 5 different problems in a day: once per day, dated at the 3rd / 5th
+    for (const d in perDay) {
+      const ts = perDay[d].sort((a, b) => a - b);
+      if (ts.length >= 3) add("mammotreau", ts[2]);
+      if (ts.length >= 5) add("beelzebourbon", ts[4]);
+    }
+    // milestones: dated when the Nth different problem was solved
+    firstAc.sort((a, b) => a - b);
+    for (const a of FS_ACH) if (a.solved && firstAc.length >= a.solved) once(a.id, firstAc[a.solved - 1]);
+    // streaks: the day the run of days in a row first reached 7 / 30
+    const sorted = [...days].sort((a, b) => a - b);
+    let run = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      run = i && sorted[i] === sorted[i - 1] + 1 ? run + 1 : 1;
+      for (const a of FS_ACH) if (a.streak && run === a.streak) once(a.id, sorted[i] * 86400 + 43200);
+    }
+    return res;
+  }
+
+  return { onOpen, onFail, onAccepted, backfill, syncHistory, computeFromHistory, load: () => sync("fsAch", {}) };
 })();

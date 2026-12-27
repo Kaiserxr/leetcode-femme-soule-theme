@@ -47,7 +47,7 @@
     busy = true;
     const job = pending;
     job.promise
-      .then((data) => { draw(data, anchor); shownFor = user; })
+      .then((data) => { draw(data, anchor, user); shownFor = user; })
       .catch(() => { pending = null; failedAt = Date.now(); })
       .finally(() => { busy = false; if (pending === job) pending = null; });
   }
@@ -210,7 +210,7 @@
   }
 
   /* ---------------- drawing ---------------- */
-  function draw(d, anchor) {
+  function draw(d, anchor, shownUser) {
     document.getElementById("fs-stats")?.remove();
     const u = d.matchedUser;
     const ac = byDiff(u.submitStatsGlobal.acSubmissionNum);
@@ -249,7 +249,7 @@
     }
 
     // our own achievements: only on your own profile, since they're saved in your browser
-    if (d.mySolved) box.append(card("Femme Soule achievements", achievementsCard(ac.All.count, u.userCalendar.streak), "wide", true));
+    if (d.mySolved) box.append(card("Femme Soule achievements", achievementsCard(ac.All.count, u.userCalendar.streak, shownUser), "wide", true));
 
     const contests = (d.userContestRankingHistory || []).filter((h) => h.attended);
     if (contests.length >= 2) box.append(card("Contest rating", ratingChart(contests), "wide"));
@@ -545,17 +545,20 @@
     ["Streaks", 15, 17],
     ["Milestones", 17, 22]
   ];
-  function achievementsCard(solved, bestStreak) {
+  function achievementsCard(solved, bestStreak, user) {
     const wrap = el("div", { class: "fs-ach" });
-    wrap.innerHTML = `<div class="fs-st-note">Loading\u2026</div>`;
-    FS_ACH_API.backfill(solved, bestStreak).then((store) => {
-      wrap.innerHTML = "";
+    const body = el("div");
+    const status = el("div", { class: "fs-ach-sync" });
+    body.innerHTML = `<div class="fs-st-note">Loading\u2026</div>`;
+    wrap.append(body, status);
+    const render = (store) => {
+      body.innerHTML = "";
       const got = FS_ACH.filter((a) => store[a.id]).length;
       const note = el("div", { class: "fs-st-note" });
       note.innerHTML = `<b>${got} / ${FS_ACH.length}</b> unlocked \u00b7 earned when you get Accepted after pressing Submit. Hover one to see how.`;
       const bar = el("div", { class: "fs-ach-bar" });
       bar.innerHTML = `<div style="width:${(got / FS_ACH.length) * 100}%"></div>`;
-      wrap.append(note, bar);
+      body.append(note, bar);
       const fmt = (t) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
       const tileFor = (a) => {
         const st = store[a.id];
@@ -580,7 +583,7 @@
       const grid0 = el("div", { class: "fs-ach-grid" });
       recent.concat(next).slice(0, SHELF).forEach((a) => grid0.append(tileFor(a)));
       shelf.append(h0, grid0);
-      wrap.append(shelf);
+      body.append(shelf);
 
       // Expanded: every achievement, grouped
       const full = el("div", { class: "fs-ach-full" });
@@ -591,13 +594,25 @@
         FS_ACH.slice(from, to).forEach((a) => grid.append(tileFor(a)));
         full.append(h, grid);
       }
-      wrap.append(full);
+      body.append(full);
 
       const btn = el("button", { class: "fs-st-more", type: "button" });
       const label = () => wrap.classList.contains("fs-open") ? "Show less" : `See all ${FS_ACH.length} achievements`;
       btn.textContent = label();
       btn.addEventListener("click", () => { wrap.classList.toggle("fs-open"); btn.textContent = label(); });
-      wrap.append(btn);
+      body.append(btn);
+    };
+    FS_ACH_API.backfill(solved, bestStreak).then((store) => {
+      render(store);
+      if (!user) return;
+      status.textContent = "Reading your full LeetCode history\u2026";
+      FS_ACH_API.syncHistory(user, (msg) => { status.textContent = msg; })
+        .then((r) => {
+          render(r.store);
+          const at = new Date(r.synced).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+          status.textContent = `Counted from your full history (${r.problems} problems), updated ${at}. Astaquila and Femme's advice count from when you installed the theme.`;
+        })
+        .catch((e) => { status.textContent = "Couldn't read your full history right now (" + (e && e.message || e) + "). Showing what was recorded live."; });
     });
     return wrap;
   }
