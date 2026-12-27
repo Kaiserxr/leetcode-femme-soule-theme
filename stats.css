@@ -249,3 +249,16 @@
 #fs-stats .fs-ach .fs-st-more { margin-top: 10px; }
 /* achievements: full-history sync status line */
 #fs-stats .fs-ach-sync { margin-top: 8px; font-size: 11px; color: var(--st-muted); opacity: 0.85; }
+
+/* Personal records */
+#fs-stats .fs-rec { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+#fs-stats .fs-rec-tile {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 8px; min-width: 0;
+  background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--st-ink) !important; text-decoration: none !important;
+}
+#fs-stats a.fs-rec-tile:hover { background: rgba(255, 111, 181, 0.12); border-color: rgba(255, 79, 139, 0.4); }
+#fs-stats .fs-rec-tile b { font-size: 22px; line-height: 1.1; color: var(--st-pink); }
+#fs-stats .fs-rec-tile span { font-size: 12px; color: var(--st-ink); }
+#fs-stats .fs-rec-tile small { font-size: 11px; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-fs="on"][data-fs-gothic] #fs-stats .fs-rec-tile b { font-family: var(--fs-f-ui), sans-serif; letter-spacing: 0.02em; }

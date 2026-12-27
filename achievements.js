@@ -24,6 +24,10 @@ var FS_ACH = [
   { id: "asmoretto",         name: "Asmoretto",         how: "Solve the Daily Challenge",                           line: "Same time tomorrow, Darling?",             rank: 3 },
   { id: "hellspirytus",      name: "Hellspirytus",      how: "Get Accepted between midnight and 5 AM",              line: "Last call was hours ago...",               rank: 3 },
   { id: "belphemead",        name: "Belphemead",        how: "Get Accepted with a runtime slower than 90% of people", line: "Why rush? It got there, didn't it?",       rank: 4 },
+  { id: "one-night-stand",   name: "One Night Stand",   how: "Solve a problem 7+ days after you first failed it",   line: "You came back for me?",                    rank: 6 },
+  { id: "pukey-kiss",        name: "Pukey Kiss",        how: "Get Accepted after 3 different kinds of failure",     line: "Messy... but it worked.",                  rank: 5 },
+  { id: "pandoras-box",      name: "Pandora's Box",     how: "Solve a Hard on your very first submission",          line: "You opened it and nothing went wrong?!",   rank: 8 },
+  { id: "bunny",             name: "Bunny",             how: "Get Accepted with a runtime that beats 100%",         line: "Too fast to see \u2661",                  rank: 6 },
   // ---- your day ----
   { id: "mammotreau",        name: "Mammotreau",        how: "Solve 3 different problems in one day",               line: "Greedy, aren't we?",                       rank: 4, daily: true },
   { id: "beelzebourbon",     name: "Beelzebourbon",     how: "Solve 5 different problems in one day",               line: "Another round! Another round!",            rank: 6, daily: true },
@@ -39,6 +43,16 @@ var FS_ACH = [
   { id: "lussuria",          name: "Lussuria",          how: "Solve 250 problems",                                  line: "You just can't get enough.",               rank: 8, once: true, solved: 250 },
   { id: "paradise-lost",     name: "Paradise Lost",     how: "Solve 500 problems",                                  line: "Who needs paradise anyway?",               rank: 9, once: true, solved: 500 },
   { id: "perdition",         name: "Perdition",         how: "Solve 1000 problems",                                 line: "No way back now, Darling.",                rank: 10, once: true, solved: 1000 }
+];
+
+// which group each achievement shows under on the profile card
+var FS_ACH_GROUPS = [
+  ["How you solve", ["first-toast", "engagement-shot", "lucifabsinthe", "leviavit", "satavodka", "drunken-deception",
+    "pukey", "astaquila", "asmoretto", "hellspirytus", "belphemead", "one-night-stand", "pukey-kiss", "pandoras-box", "bunny"]],
+  ["Your day", ["mammotreau", "beelzebourbon"]],
+  ["Femme's advice", ["goddess-fragment", "goddess-regained"]],
+  ["Streaks", ["silver-key", "golden-key"]],
+  ["Milestones", ["delirium", "riveder-le-stelle", "lussuria", "paradise-lost", "perdition"]]
 ];
 
 var FS_ACH_API = (function () {
@@ -112,19 +126,34 @@ var FS_ACH_API = (function () {
     const list = j.data && j.data.questionSubmissionList && j.data.questionSubmissionList.submissions;
     if (!list) throw new Error((j.errors && j.errors[0] && j.errors[0].message) || "no submission list");
     const subs = list.slice().sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
-    const t = { fails: 0, tle: false, err: false, acId: null, everFailed: false };
+    const t = { fails: 0, tle: false, err: false, acId: null, everFailed: false, kinds: 0, prior: 0, solvedBefore: false, firstFail: 0 };
     // skip the Accepted you just got (if LeetCode has it listed already)
     if (subs[0] && subs[0].statusDisplay === "Accepted" && now / 1000 - Number(subs[0].timestamp) < 300) t.acId = Number(subs.shift().id);
     // Engagement Shot is a true one-shot: any failed submission on this
     // problem, ever, rules it out for good
     t.everFailed = subs.some((x) => x.statusDisplay !== "Accepted");
+    t.prior = subs.length; // submissions before this one
+    t.solvedBefore = subs.some((x) => x.statusDisplay === "Accepted");
+    const fails = subs.filter((x) => x.statusDisplay !== "Accepted");
+    t.firstFail = fails.length ? Math.min(...fails.map((x) => Number(x.timestamp))) : 0;
+    const kinds = new Set();
     for (const x of subs) {
       if (x.statusDisplay === "Accepted") break; // your previous solve: older attempts don't count
       t.fails++;
+      kinds.add(failKind(x.statusDisplay));
       if (/^Time Limit/i.test(x.statusDisplay)) t.tle = true;
       if (/^(Runtime|Compile) Error/i.test(x.statusDisplay)) t.err = true;
     }
+    t.kinds = kinds.size;
     return t;
+  }
+
+  // kinds of failure, for Pukey Kiss: wrong answer, too slow, error, limits
+  function failKind(v) {
+    if (/^Wrong/i.test(v) || v === "W") return "W";
+    if (/^Time/i.test(v) || v === "T") return "T";
+    if (/Error/i.test(v) || v === "R" || v === "C") return "E";
+    return "L"; // memory / output limit
   }
 
   // How your runtime compares (the "beats X%" number). LeetCode can take a
@@ -162,10 +191,16 @@ var FS_ACH_API = (function () {
     if (tries.tle) earned.push("drunken-deception");
     if (tries.err) earned.push("pukey");
     if (tries.opened && now - tries.opened <= 10 * 60 * 1000) earned.push("astaquila");
-    // lazy but Accepted: slower than 90% of people (LeetCode's "beats X%")
+    // lazy but Accepted: slower than 90% of people (LeetCode's "beats X%");
+    // or the opposite, beats 100%
     if (remote && remote.acId) {
       const pct = await runtimePercentile(remote.acId).catch(() => null);
       if (pct !== null && pct < 10) earned.push("belphemead");
+      if (pct !== null && pct >= 99.95) earned.push("bunny");
+    }
+    if (remote) {
+      if (remote.kinds >= 3) earned.push("pukey-kiss");
+      if (!remote.solvedBefore && remote.firstFail && now / 1000 - remote.firstFail >= 7 * 86400) earned.push("one-night-stand");
     }
     const hour = new Date().getHours();
     if (hour < 5) earned.push("hellspirytus");
@@ -185,6 +220,7 @@ var FS_ACH_API = (function () {
     } catch (e) { console.warn("[Femme Soule] achievements:", e); }
     if (q) {
       if (q.difficulty === "Hard") earned.push("lucifabsinthe");
+      if (q.difficulty === "Hard" && remote && remote.prior === 0) earned.push("pandoras-box");
       if (q.acRate && q.acRate < 40) earned.push("leviavit");
       const weak = await local("weakTopics", []);
       const weakSet = new Set(weak.map((w) => w.slug));
@@ -264,7 +300,7 @@ var FS_ACH_API = (function () {
   const FROM_HISTORY = ["first-toast", "engagement-shot", "lucifabsinthe", "leviavit", "satavodka",
     "drunken-deception", "pukey", "asmoretto", "hellspirytus", "belphemead", "mammotreau",
     "beelzebourbon", "silver-key", "golden-key", "delirium", "riveder-le-stelle", "lussuria",
-    "paradise-lost", "perdition"];
+    "paradise-lost", "perdition", "one-night-stand", "pukey-kiss", "pandoras-box", "bunny"];
   const CODE = { "Accepted": "A", "Time Limit Exceeded": "T", "Wrong Answer": "W", "Runtime Error": "R",
     "Compile Error": "C", "Memory Limit Exceeded": "M", "Output Limit Exceeded": "O" };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -411,11 +447,15 @@ var FS_ACH_API = (function () {
 
     for (const sl in cache.problems) {
       const p = cache.problems[sl];
-      let fails = 0, tle = false, err = false, ever = false, firstDone = false;
+      let fails = 0, tle = false, err = false, ever = false, firstDone = false, firstFail = 0, count = 0;
+      let kinds = new Set();
       const solvedToday = new Set();
       for (const [t, c, id] of p.subs) {
+        count++;
         if (c !== "A") {
           fails++; ever = true;
+          kinds.add(failKind(c));
+          if (!firstFail) firstFail = t;
           if (c === "T") tle = true;
           if (c === "R" || c === "C") err = true;
           continue;
@@ -432,10 +472,14 @@ var FS_ACH_API = (function () {
         if (dm && dm[utcDay(t)] === sl) add("asmoretto", t);
         const pc = cache.pct[id];
         if (pc != null && pc >= 0 && pc < 10) add("belphemead", t);
+        if (pc != null && pc >= 100) add("bunny", t);
+        if (kinds.size >= 3) add("pukey-kiss", t);
+        if (!firstDone && firstFail && t - firstFail >= 7 * 86400) add("one-night-stand", t);
+        if (count === 1 && p.d === "H") add("pandoras-box", t);
         if (!firstDone) { firstAc.push(t); firstDone = true; }
         const ld = localDay(t);
         if (!solvedToday.has(ld)) { solvedToday.add(ld); (perDay[ld] = perDay[ld] || []).push(t); }
-        fails = 0; tle = false; err = false;
+        fails = 0; tle = false; err = false; kinds = new Set();
       }
     }
     // 3 / 5 different problems in a day: once per day, dated at the 3rd / 5th

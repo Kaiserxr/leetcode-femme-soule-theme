@@ -236,16 +236,23 @@
     box.append(tiles);
 
     const grid = el("div", { class: "fs-st-grid" });
-    grid.append(
-      card("Acceptance by difficulty", acceptanceChart(ac, tot, all), null, true),
-      card("When you code", weekdayChart(cal))
-    );
+    const whenCard = card("When you code", weekdayChart(cal));
+    grid.append(card("Acceptance by difficulty", acceptanceChart(ac, tot, all), null, true), whenCard);
     box.append(grid);
     box.append(card("Submissions per week · last 12 months", weeklyChart(cal), "wide"));
 
     if (d.tagTotals) {
       box.append(card("Needs work \u00b7 what to drill next",
         needsWorkChart(u.tagProblemCounts, d.tagTotals, d.mySolved, focus), "wide", true));
+    }
+
+    // records, first-try rate and the hour heatmap come from your saved full history
+    // (own profile only); they fill in once the history has been read
+    if (d.mySolved && shownUser) {
+      const recCard = card("Personal records", el("div", { class: "fs-st-note" }), "wide", true);
+      const ftCard = card("First-try rate by month", el("div", { class: "fs-st-note" }), "wide");
+      box.append(recCard, ftCard);
+      historyStats(shownUser, { recCard, ftCard, whenCard, cal, unsolved: Math.max(0, tot.All.count - ac.All.count) });
     }
 
     // our own achievements: only on your own profile, since they're saved in your browser
@@ -535,16 +542,141 @@
     return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
   }
 
+  /* ---- from your full history ----
+     Uses the history the achievements card saves (chrome.storage.local
+     "fsHist_<you>"), and redraws when it's updated. */
+  function historyStats(user, ctx) {
+    const key = "fsHist_" + user;
+    const fill = () => chrome.storage.local.get({ [key]: null }, (o) => {
+      const h = o[key];
+      if (!document.body.contains(ctx.recCard)) return;
+      const setBody = (c, node) => { c.querySelector(".fs-st-title").nextElementSibling.replaceWith(node); };
+      if (!h || !h.problems || !Object.keys(h.problems).length) {
+        const wait = el("div", { class: "fs-st-note" });
+        wait.textContent = "Fills in once your full history has been read (see the achievements card below).";
+        setBody(ctx.recCard, wait.cloneNode(true));
+        setBody(ctx.ftCard, wait);
+        return;
+      }
+      setBody(ctx.recCard, recordsView(h, ctx));
+      setBody(ctx.ftCard, firstTryView(h));
+      setBody(ctx.whenCard, heatmapView(h));
+      ctx.whenCard.querySelector(".fs-st-title").textContent = "When you get Accepted \u00b7 day \u00d7 hour";
+    });
+    fill();
+    let t = 0;
+    const onChange = (c, area) => {
+      if (area !== "local" || !c[key]) return;
+      if (!document.body.contains(ctx.recCard)) { chrome.storage.onChanged.removeListener(onChange); return; }
+      clearTimeout(t); t = setTimeout(fill, 1500);
+    };
+    chrome.storage.onChanged.addListener(onChange);
+  }
+  const prettySlug = (sl) => sl.split("-").map((w) => w ? w[0].toUpperCase() + w.slice(1) : w).join(" ");
+  const fmtDay = (ms) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+  function recordsView(h, ctx) {
+    const perDay = {};
+    const days = new Set(Object.keys(ctx.cal).map((t) => Math.floor(Number(t) / 86400)));
+    let hardest = null, stubborn = null, comeback = 0;
+    for (const sl in h.problems) {
+      const p = h.problems[sl];
+      let fails = 0, firstAc = null, seen = new Set();
+      for (const [t, c] of p.subs) {
+        days.add(Math.floor(t / 86400));
+        if (c !== "A") { if (firstAc === null) fails++; continue; }
+        if (firstAc === null) firstAc = t;
+        const ld = new Date(t * 1000).toLocaleDateString("en-CA");
+        if (!seen.has(ld)) { seen.add(ld); (perDay[ld] = perDay[ld] || []).push(t); }
+      }
+      if (firstAc === null) continue;
+      if (fails > 0) comeback++;
+      if (p.ac != null && (!hardest || p.ac < hardest.ac)) hardest = { sl, ac: p.ac };
+      if (!stubborn || fails > stubborn.fails) stubborn = { sl, fails };
+    }
+    let best = null;
+    for (const d in perDay) if (!best || perDay[d].length > best.n) best = { d, n: perDay[d].length, t: perDay[d][0] };
+    const sorted = [...days].sort((a, b) => a - b);
+    let run = 0, top = { len: 0, end: 0 };
+    sorted.forEach((d, i) => {
+      run = i && d === sorted[i - 1] + 1 ? run + 1 : 1;
+      if (run > top.len) top = { len: run, end: d };
+    });
+    const utc = (d) => new Date(d * 86400000).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+    const rate = comeback + ctx.unsolved ? Math.round((comeback / (comeback + ctx.unsolved)) * 100) : 100;
+
+    const wrap = el("div", { class: "fs-rec" });
+    const add = (big, label, sub, tip, href) => {
+      const t = el(href ? "a" : "div", href ? { class: "fs-rec-tile", href } : { class: "fs-rec-tile" });
+      t.innerHTML = `<b></b><span></span><small></small>`;
+      t.querySelector("b").textContent = big;
+      t.querySelector("span").textContent = label;
+      t.querySelector("small").textContent = sub;
+      t.dataset.tip = tip;
+      wrap.append(t);
+    };
+    if (best) add(best.n, "most solved in a day", fmtDay(best.t * 1000), `${best.n} different problems solved on ${fmtDay(best.t * 1000)}`);
+    if (top.len) add(top.len + " days", "longest streak", `${utc(top.end - top.len + 1)} \u2013 ${utc(top.end)}`, "Most days in a row with a submission");
+    if (hardest) add(hardest.ac.toFixed(1) + "%", "hardest solved", prettySlug(hardest.sl), `Lowest acceptance rate of anything you've solved: ${prettySlug(hardest.sl)}`, `/problems/${hardest.sl}/`);
+    if (stubborn && stubborn.fails) add(stubborn.fails + 1 + " tries", "most stubborn solve", prettySlug(stubborn.sl), `${stubborn.fails} failed submissions before your first Accepted`, `/problems/${stubborn.sl}/`);
+    add(rate + "%", "comeback rate", `${comeback} solved after failing \u00b7 ${ctx.unsolved} still unsolved`, "Of the problems you failed at least once, how many you went on to solve");
+    return wrap;
+  }
+
+  function firstTryView(h) {
+    const months = {};
+    for (const sl in h.problems) {
+      const subs = h.problems[sl].subs;
+      const firstAc = subs.find((x) => x[1] === "A");
+      if (!firstAc) continue;
+      const m = new Date(firstAc[0] * 1000).toLocaleDateString("en-CA").slice(0, 7);
+      const o = months[m] || (months[m] = { n: 0, first: 0 });
+      o.n++;
+      if (subs[0][1] === "A") o.first++;
+    }
+    const keys = Object.keys(months).sort();
+    const label = (m) => new Date(m + "-15T12:00:00").toLocaleDateString(undefined, { month: "short" });
+    const rows = keys.map((m) => {
+      const o = months[m], r = Math.round((o.first / o.n) * 100);
+      return [label(m), r, `${label(m)}: ${o.first} of ${o.n} new problems solved on the first try (${r}%)`];
+    });
+    const wrap = el("div");
+    const note = el("div", { class: "fs-st-note" });
+    note.textContent = "Of the new problems you solved each month, the share you got Accepted on your first submission.";
+    wrap.append(note, vbars(rows, { height: 160, gap: 10, labelEvery: 1 }));
+    return wrap;
+  }
+
+  function heatmapView(h) {
+    const grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
+    for (const sl in h.problems) for (const [t, c] of h.problems[sl].subs) {
+      if (c !== "A") continue;
+      const d = new Date(t * 1000);
+      grid[(d.getDay() + 6) % 7][d.getHours()]++;
+    }
+    const max = Math.max(1, ...grid.flat());
+    const W = 300, H = 190, P = { l: 30, r: 4, t: 6, b: 20 };
+    const cw = (W - P.l - P.r) / 24, ch = (H - P.t - P.b) / 7;
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "fs-st-svg fs-heat" });
+    grid.forEach((row, di) => {
+      svg.append(svgText(P.l - 4, P.t + di * ch + ch / 2 + 3, DAYS[di], "end"));
+      row.forEach((n, hr) => {
+        const r = svgEl("rect", { x: P.l + hr * cw + 0.6, y: P.t + di * ch + 0.6, width: cw - 1.2, height: ch - 1.2, rx: 1.5,
+          fill: n ? `rgba(255, 79, 139, ${0.15 + 0.85 * (n / max)})` : "rgba(255,255,255,0.05)" });
+        const label = new Date(2020, 0, 1, hr).toLocaleTimeString(undefined, { hour: "numeric" });
+        r.dataset.tip = `${DAYS[di]} ${label}: ${n} Accepted`;
+        svg.append(r);
+      });
+    });
+    for (const hr of [0, 6, 12, 18]) {
+      svg.append(svgText(P.l + hr * cw + cw / 2, H - 6, new Date(2020, 0, 1, hr).toLocaleTimeString(undefined, { hour: "numeric" }), "middle"));
+    }
+    return svg;
+  }
+
   /* ---- Femme Soule achievements ----
      Earned ones in full colour with how many times and when you first got
      them; locked ones greyed out with how to get them. */
-  const ACH_GROUPS = [
-    ["How you solve", 0, 11],
-    ["Your day", 11, 13],
-    ["Femme's advice", 13, 15],
-    ["Streaks", 15, 17],
-    ["Milestones", 17, 22]
-  ];
   function achievementsCard(solved, bestStreak, user) {
     const wrap = el("div", { class: "fs-ach" });
     const body = el("div");
@@ -587,11 +719,11 @@
 
       // Expanded: every achievement, grouped
       const full = el("div", { class: "fs-ach-full" });
-      for (const [label, from, to] of ACH_GROUPS) {
+      for (const [label, ids] of FS_ACH_GROUPS) {
         const h = el("div", { class: "fs-ach-group" });
         h.textContent = label;
         const grid = el("div", { class: "fs-ach-grid" });
-        FS_ACH.slice(from, to).forEach((a) => grid.append(tileFor(a)));
+        ids.map((id) => FS_ACH.find((a) => a.id === id)).filter(Boolean).forEach((a) => grid.append(tileFor(a)));
         full.append(h, grid);
       }
       body.append(full);
