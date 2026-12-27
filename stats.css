@@ -288,8 +288,6 @@ html[data-fs="on"][data-fs-gothic] #fs-stats .fs-rec-tile b { font-family: var(-
 /* ===== readability, layout and consistency pass ===== */
 /* F33: card titles readable at a glance; Needs work leads */
 #fs-stats .fs-st-title { font-size: 15px !important; }
-#fs-stats .fs-st-card.fs-lead .fs-st-title { font-size: 18px !important; }
-#fs-stats .fs-st-card.fs-lead { border-color: rgba(255, 79, 139, 0.45); }
 
 /* F17: every "See more" button centred the same way */
 #fs-stats .fs-st-more { display: block; margin: 10px auto 2px !important; }
@@ -349,15 +347,7 @@ html[data-fs="on"][data-fs-gothic] #fs-stats .fs-when-cell { border-radius: 0; }
 #fs-stats .fs-when-cell.fs-peak.fs-bright { box-shadow: inset 0 0 0 2px #fff; }
 
 
-/* ===== hierarchy: one lead block, lighter supporting cards ===== */
-/* Needs work (with Femme's Pick docked at its foot) is the thing to act on */
-#fs-stats .fs-st-card.fs-lead {
-  background: rgba(30, 10, 32, max(0.62, calc(1 - var(--fs-glass, 0.28))));
-  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 79, 139, 0.35);
-}
-/* the rest support it: thin line instead of a frame, quieter titles */
-#fs-stats .fs-st-card:not(.fs-lead) .fs-st-title { font-size: 14px !important; color: #e3cfdb; }
-#fs-stats .fs-st-card:not(.fs-lead) { box-shadow: none; }
+/* every card has the same frame; Needs work (with Femme's Pick) leads by sitting first */
 
 /* Needs work column names */
 #fs-stats .fs-st-nhead { font-size: 11px; color: var(--st-muted); padding: 0 12px 2px !important; margin: 0 !important; /* same box as the rows, so columns line up */ background: none !important; pointer-events: none; }
