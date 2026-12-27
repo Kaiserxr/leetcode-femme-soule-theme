@@ -222,7 +222,7 @@
 
     const box = el("section", { id: "fs-stats", class: "mt-4" });
     box.innerHTML = `<div class="fs-st-head"><img class="fs-st-logo" alt=""><span>More stats</span> <small>from Femme Soule Theme</small></div>`;
-    box.querySelector(".fs-st-logo").src = FS_ART.logo;
+    fsSetImg(box.querySelector(".fs-st-logo"), FS_ART.logo, 240);
 
     // Headline tiles
     const accAll = pct(ac.All.submissions, tot.All.submissions);

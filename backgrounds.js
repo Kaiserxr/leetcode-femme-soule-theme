@@ -107,6 +107,19 @@ function fsBgUrl(id) {
   const b = FS_BACKGROUNDS.find((x) => x.id === id) || FS_BACKGROUNDS[0];
   return { url: b.url || chrome.runtime.getURL("images/bg-" + b.id + ".webp"), tint: !!b.tint };
 }
+// Wiki art shown small (bottles, souls, cards, gallery, logo) is fetched at
+// about twice its on-screen width through the wiki's resizer instead of at
+// full size (a 1600px ending shown 240px wide). If the resizer fails, fall
+// back to the original file, then to onFail.
+function fsSized(url, w) { return "https://img.wikily.gg/unsafe/w:" + w + "/" + btoa(url); }
+function fsSetImg(img, url, w, onFail) {
+  img.onerror = () => {
+    img.onerror = onFail ? () => { img.onerror = null; onFail(); } : null;
+    img.src = url;
+  };
+  img.src = fsSized(url, w);
+}
+
 function fsThumbUrl(b) {
   // the wiki's resizer gives small thumbnails for the remote ones
   return b.url ? "https://img.wikily.gg/unsafe/w:240/" + btoa(b.url) : "images/thumb-" + b.id + ".webp";

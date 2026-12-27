@@ -72,17 +72,15 @@
        data-fs-glass="clear"  big page backgrounds -> fully transparent
        data-fs-glass="panel"  cards and sidebars   -> plum glass
        data-fs-glass="inner"  boxes inside a panel -> faint tint (no stacking) */
-  function isSolidGray(el) {
-    const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+  function isSolidGray(cs) {
+    const m = cs.backgroundColor.match(/[\d.]+/g);
     if (!m) return false;
     const [r, g, b, a = 1] = m.map(Number);
     return a > 0.5 && r < 80 && Math.abs(r - g) < 8 && Math.abs(g - b) < 8;
   }
   // Floating boxes (surveys, pop-ups, toasts) must stay readable: give them a
   // nearly solid background, whatever colour they had.
-  function tagFloating(el) {
-    if (el.getAttribute("data-fs-glass") === "popup" || el.closest("#fs-mascot, #fs-stats, #fs-cheer, #fs-tip, #fs-pick, #fs-souls")) return false;
-    const cs = getComputedStyle(el);
+  function tagFloating(el, cs) {
     // fixed boxes, or absolute ones layered above the page (menus, dropdowns)
     const z = parseInt(cs.zIndex, 10);
     const floating = cs.position === "fixed" || (cs.position === "absolute" && z >= 10);
@@ -117,13 +115,15 @@
      floating above the page (pop-ups, drawers, dialogs, menus, bubbles) is
      solid. Labels are checked again on later scans, because a drawer or
      dialog can be caught half-built (still empty or sliding in). */
+  const OWN = "#fs-mascot, #fs-stats, #fs-cheer, #fs-toast, #fs-tip, #fs-pick, #fs-souls";
   function tag(el) {
-    if (tagFloating(el)) return;
-    if (el.closest(".monaco-editor, .cm-editor, #fs-mascot, #fs-stats, #fs-cheer, #fs-tip, #fs-pick, #fs-souls")) return;
     const cur = el.getAttribute("data-fs-glass");
-    if (cur === "popup") return;
+    if (cur === "popup" || el.closest(OWN)) return;
+    const cs = getComputedStyle(el); // read once per element: this is the costly part
+    if (tagFloating(el, cs)) return;
+    if (el.closest(".monaco-editor, .cm-editor")) return;
     if (!cur) {
-      if (!isSolidGray(el)) return;
+      if (!isSolidGray(cs)) return;
       const r0 = el.getBoundingClientRect();
       if (r0.width < 48 || r0.height < 32) return; // icons, badges, small switches and dividers stay as they are
     }
@@ -166,44 +166,64 @@
     const inPanel = p && p.closest('[data-fs-glass="panel"], [data-fs-glass="popup"], [data-fs-sheet], .flexlayout__tab');
     el.setAttribute("data-fs-glass", big ? "clear" : inPanel ? "inner" : "panel");
   }
-  let scanQueued = false;
-  const pending = new Set();
+  /* Scanning. Small additions are styled at once (before they paint);
+     anything bigger goes on a work list that is worked through in short
+     slices while the browser is idle, so a page with thousands of boxes
+     never freezes. There is no repeated full-page pass: boxes that change
+     colour are caught by watching class/style changes, and labelled boxes
+     are re-checked every few seconds (a drawer can be caught half-built). */
+  const SCAN_SEL = "div, section, aside, nav, header, main, ul, li, a, button, span";
+  let work = [], workAt = 0, working = false;
+  const idle = window.requestIdleCallback
+    ? (fn) => requestIdleCallback(fn, { timeout: 400 })
+    : (fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 16);
   function queueScan(node) {
-    pending.add(node);
-    if (scanQueued) return;
-    scanQueued = true;
-    setTimeout(() => {
-      scanQueued = false;
-      if (!settings.enabled) { pending.clear(); return; }
-      for (const n of pending) {
-        if (n.nodeType !== 1 || !n.isConnected) continue;
-        tag(n);
-        n.querySelectorAll("div, section, aside, nav, header, main, ul, li, a, button, span").forEach(tag);
-      }
-      pending.clear();
-    }, 40);
+    if (node.nodeType !== 1) return;
+    work.push(node, ...node.querySelectorAll(SCAN_SEL));
+    if (!working) { working = true; idle(drain); }
+  }
+  function drain(deadline) {
+    if (!settings.enabled) { work = []; workAt = 0; working = false; return; }
+    while (workAt < work.length && deadline.timeRemaining() > 1) {
+      const el = work[workAt++];
+      if (el.isConnected) tag(el);
+    }
+    if (workAt < work.length) { idle(drain); return; }
+    work = []; workAt = 0; working = false;
   }
   function scanNow(n) {
     if (!n.isConnected) return;
     tag(n);
-    n.querySelectorAll("div, section, aside, nav, header, main, ul, li, a, button, span").forEach(tag);
+    n.querySelectorAll(SCAN_SEL).forEach(tag);
   }
+  const SMALL = 60;
+  const skipTarget = (n) => n.closest(".monaco-editor, .cm-editor, " + OWN);
   function startScanner() {
     if (!document.body) { document.addEventListener("DOMContentLoaded", startScanner, { once: true }); return; }
     queueScan(document.body);
-    // Small new things (hover bubbles, menus, tooltips) are styled right away,
-    // before the browser paints them, so they never flash LeetCode's grey.
-    // Big new chunks of page wait for the batched scan.
     new MutationObserver((muts) => {
       if (!settings.enabled) return;
-      for (const m of muts) for (const n of m.addedNodes) {
-        if (n.nodeType !== 1) continue;
-        if (n.getElementsByTagName("*").length < 60) scanNow(n);
-        else queueScan(n);
+      for (const m of muts) {
+        if (m.type === "childList") {
+          for (const n of m.addedNodes) {
+            if (n.nodeType !== 1 || skipTarget(n)) continue;
+            if (n.getElementsByTagName("*").length < SMALL) scanNow(n);
+            else queueScan(n);
+          }
+        } else {
+          // a box whose class or style changed may have turned grey (or solid)
+          const n = m.target;
+          if (n.nodeType !== 1 || skipTarget(n)) continue;
+          if (n.getElementsByTagName("*").length < SMALL) scanNow(n);
+          else queueScan(n);
+        }
       }
-    }).observe(document.body, { childList: true, subtree: true });
-    // a slow full pass catches boxes that changed colour without being re-added
-    setInterval(() => queueScan(document.body), 5000);
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+    // re-check only boxes that already have a label (a handful, not thousands)
+    setInterval(() => {
+      if (!settings.enabled) return;
+      document.querySelectorAll('[data-fs-glass]:not([data-fs-glass="popup"])').forEach(tag);
+    }, 5000);
   }
 
   /* ---------- mascot ----------
@@ -475,7 +495,7 @@
       }
       c.dataset.name = bottle.name;
       c.title = bottle.name;
-      c.src = bottle.url;
+      fsSetImg(c, bottle.url, 120);
     });
     // charms on cards that are no longer in the top four go away
     document.querySelectorAll(".fs-charm").forEach((c) => { if (!cards.includes(c.parentElement)) c.remove(); });
@@ -492,7 +512,7 @@
     layer.id = "fs-souls";
     FS_ART.souls.forEach((src, i) => {
       const img = document.createElement("img");
-      img.alt = ""; img.src = src;
+      img.alt = ""; fsSetImg(img, src, 160);
       img.style.setProperty("--fs-y", (12 + i * 17) + "vh");
       img.style.setProperty("--fs-dur", (46 + i * 9) + "s");
       img.style.setProperty("--fs-delay", (-i * 13) + "s");
@@ -541,7 +561,7 @@
         <a class="fs-pick-go" hidden></a>
         <button class="fs-pick-draw" type="button">Draw a card</button>
       </div>`;
-    box.querySelector(".fs-pick-back").src = FS_ART.cardback;
+    fsSetImg(box.querySelector(".fs-pick-back"), FS_ART.cardback, 200);
     const card = box.querySelector(".fs-pick-card"), msg = box.querySelector(".fs-pick-msg");
     const go = box.querySelector(".fs-pick-go"), btn = box.querySelector(".fs-pick-draw");
     let busy = false;
@@ -552,7 +572,7 @@
       go.hidden = true;
       msg.textContent = "Shuffling...";
       const face = FS_ART.cards[Math.floor(Math.random() * FS_ART.cards.length)];
-      box.querySelector(".fs-pick-face").src = face.url;
+      fsSetImg(box.querySelector(".fs-pick-face"), face.url, 200);
       let err = "";
       const pick = await drawProblem().catch((e) => { err = String(e && e.message || e); console.warn("[Femme Soule] pick failed:", e); return null; });
       card.classList.add("fs-flipped");
@@ -637,7 +657,7 @@
       <button class="fs-gal-use" type="button">Use as background</button>`;
     const show = () => {
       const e = ends[i];
-      g.querySelector("img").src = e.url;
+      fsSetImg(g.querySelector("img"), e.url, 520);
       g.querySelector("b").textContent = e.ending;
       const kind = g.querySelector(".fs-gal-text span");
       kind.textContent = e.kind;
@@ -689,8 +709,23 @@
     watchVerdicts();
     startScanner();
   });
-  chrome.storage.onChanged.addListener((changes) => {
-    for (const k in changes) settings[k] = changes[k].newValue;
+  // Only real settings (sync) re-apply the theme; the popup's sliders send a
+  // live preview through local storage while you drag. Other local writes
+  // (achievements, history cache) are ignored here.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local") {
+      const v = changes.fsLive && changes.fsLive.newValue;
+      if (!v || !settings.enabled) return;
+      if (v.dim != null) root.style.setProperty("--fs-dim", String(v.dim));
+      if (v.glass != null) root.style.setProperty("--fs-glass", String(v.glass));
+      return;
+    }
+    if (area !== "sync") return;
+    let hit = false;
+    const wasOn = settings.enabled;
+    for (const k in changes) if (k in FS_DEFAULTS) { settings[k] = changes[k].newValue; hit = true; }
+    if (!hit) return;
     apply();
+    if (!wasOn && settings.enabled && document.body) queueScan(document.body); // catch up on what changed while off
   });
 })();
