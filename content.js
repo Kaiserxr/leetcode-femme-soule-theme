@@ -324,12 +324,12 @@
   /* ---------- verdict pop-ups ---------- */
   // Accepted gets the big cheer; the others get a small achievement toast.
   const VERDICTS = [
-    { test: /^Wrong Answer/i,          icon: "darling-died", title: "DARLING DIED",  line: "...D-did I make you drink too much...?" },
+    { test: /^Wrong Answer/i,          icon: "darling-died", title: "Darling Died",  line: "...D-did I make you drink too much...?" },
     { test: /^Time Limit/i,            icon: "bad-buzz",     title: "Bad Buzz",      line: "Is it hard? Does it hurt?" },
-    { test: /^Runtime Error/i,         icon: "cocytus",      title: "COCYTUS",       line: "Spit it all out and try again." },
+    { test: /^Runtime Error/i,         icon: "cocytus",      title: "Cocytus",       line: "Spit it all out and try again." },
     { test: /^Memory Limit/i,          icon: "99",           title: "99",            line: "This one... isn't it seriously off-limits...?" },
     { test: /^Compile Error/i,         icon: "water",        title: "Water",         line: "There's nothing written on it! Darling, this one's a dud!" },
-    { test: /^Output Limit/i,          icon: "pandoras-box", title: "PANDORA'S BOX", line: "Just forget all about it." }
+    { test: /^Output Limit/i,          icon: "pandoras-box", title: "Pandora's Box", line: "Just forget all about it." }
   ];
   let lastCelebrated = 0;
   // The cheer shows at once; the achievements you earned slide in under it a
@@ -347,8 +347,15 @@
       <div class="fs-cheer-text">ACCEPTED \u2661</div>
       <div class="fs-cheer-list"></div>`;
     document.body.appendChild(pop);
-    pop.title = "Click to close";
-    pop.addEventListener("click", () => { pop.classList.add("fs-out"); setTimeout(() => pop.remove(), 600); });
+    pop.title = "Click or press any key to close";
+    // a click, Esc or simply typing again closes it, so it never sits on your code
+    const dismiss = () => {
+      document.removeEventListener("keydown", dismiss, true);
+      if (!pop.isConnected || pop.classList.contains("fs-out")) return;
+      pop.classList.add("fs-out"); setTimeout(() => pop.remove(), 600);
+    };
+    pop.addEventListener("click", dismiss);
+    setTimeout(() => document.addEventListener("keydown", dismiss, true), 400);
     let stay = 3600;
     const close = () => {
       setTimeout(() => pop.classList.add("fs-out"), stay);
@@ -510,6 +517,14 @@
   // so the text and editor sat right on the art. Give the page column a
   // see-through sheet, like the panels elsewhere.
   function markSheet() {
+    // profile: a see-through sheet behind the left column, so its small grey
+    // text never sits straight on the art
+    if (/^\/u\/[^/]+\/?$/.test(location.pathname)) {
+      const av = [...document.querySelectorAll('main img[alt="Avatar"]')].find((i) => i.getBoundingClientRect().width >= 60);
+      const col = av && av.closest('[class*="min-w-[300px]"]');
+      if (col && col.getAttribute("data-fs-sheet") !== "side") col.setAttribute("data-fs-sheet", "side");
+      return;
+    }
     // problem list and home feed: one see-through sheet behind the centre column
     if (/^\/(problemset\/?.*)?$/.test(location.pathname)) {
       const col = document.querySelector("main > .min-w-0 > .mx-auto.w-full, main > div > .mx-auto.w-full");
@@ -675,12 +690,17 @@
       const cal = head && head.closest(".shadow-down-01");
       if (cal) spot = cal.parentElement && cal.parentElement.offsetWidth < 420 ? cal.parentElement : cal;
     } else if (/^\/u\/[^/]+\/?$/.test(location.pathname)) {
+      // docked at the foot of the Needs work card: it draws from those topics
       const need = document.querySelector("#fs-stats .fs-st-need");
-      if (need) { spot = need.closest(".fs-st-card"); where = "after"; }
+      if (need) { spot = need.closest(".fs-st-card"); where = "inside"; }
     }
     if (!spot) return;
     const box = buildPick();
-    if (where === "after") spot.after(box); else spot.before(box);
+    if (where === "inside") {
+      const msg = box.querySelector(".fs-pick-msg");
+      if (msg) msg.textContent = "Draw a card: a random problem you haven't started, from the top of this list.";
+      spot.append(box);
+    } else if (where === "after") spot.after(box); else spot.before(box);
   }
 
   /* ---------- profile page decorations ---------- */

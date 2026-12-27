@@ -168,7 +168,9 @@ html[data-fs="on"] [data-track-load="description_content"] pre {
 }
 html[data-fs="on"] [data-track-load="description_content"] a,
 html[data-fs="on"] a.text-blue-s,
-html[data-fs="on"] [class*="text-blue"] {
+html[data-fs="on"] [class*="text-blue"],
+html[data-fs="on"] [class*="text-sd-blue"],
+html[data-fs="on"] [data-fs-sheet="list"] a[class*="blue"] {
   color: var(--fs-lilac) !important;
 }
 
@@ -245,21 +247,21 @@ html[data-fs="on"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 111, 
 #fs-mascot:hover .fs-bubble { opacity: 1; transform: none; }
 #fs-mascot .fs-close {
   position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 20px;
-  height: 20px;
+  top: -10px;
+  right: -10px;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: 50%;
   background: #1a0a1c;
   color: var(--fs-pink);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 16px;
+  line-height: 24px;
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.2s;
 }
-#fs-mascot:hover .fs-close { opacity: 1; }
+#fs-mascot:hover .fs-close, #fs-mascot .fs-close:focus-visible { opacity: 1; }
 #fs-mascot.fs-wiggle { animation: fs-wiggle 0.5s; }
 @keyframes fs-wiggle {
   0%, 100% { transform: rotate(0deg) scale(1.06); }
@@ -623,7 +625,7 @@ html[data-fs="on"][data-fs-gothic] .rounded-lg.shadow-down-01::after {
   pointer-events: none;
   z-index: 1;
 }
-html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-card,
+html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-card.fs-lead,
 html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-tile,
 html[data-fs="on"][data-fs-gothic] #fs-pick {
   border: 10px solid transparent !important;
@@ -919,11 +921,17 @@ html[data-fs="on"][data-fs-gothic] [data-fs-sheet="list"]::after {
   border-image: var(--fs-ui-dialog) 30 / 10px / 0 stretch;
 }
 
-/* F3: LeetCode's edge fades are painted in its page colour, which shows up
-   as dark slabs on the art; drop them */
+/* LeetCode's edge fades are painted in its page colour (dark slabs on the
+   art): repaint them in the sheet's plum so they still hide overflowing chips */
 html[data-fs="on"] [class*="bg-gradient-to-"][class*="from-sd-background"],
 html[data-fs="on"] [class*="bg-gradient-to-"][class*="from-layer-"] {
-  background-image: none !important;
+  background-image: linear-gradient(to left, rgba(26, 10, 28, 0.92), rgba(26, 10, 28, 0)) !important;
+}
+/* ...and the "expand" button they lead into gets the same plum, so chips
+   scrolling underneath never show through it */
+html[data-fs="on"] body [class*="bg-gradient-to-"][class*="from-sd-background"] + [class],
+html[data-fs="on"] body [class*="bg-gradient-to-"][class*="from-layer-"] + [class] {
+  background-color: rgba(26, 10, 28, 0.92) !important;
 }
 
 /* F34: LeetCode's faintest text (30-40% white) is unreadable on glass */
@@ -945,3 +953,51 @@ html[data-fs="on"][data-fs-gothic] #fs-cheer .fs-cheer-text { font-family: var(-
 html[data-fs="on"][data-fs-gothic] :is(#fs-cheer .fs-cheer-ach, #fs-cheer .fs-cheer-more, #fs-toast) { font-family: var(--fs-f-text) !important; }
 html[data-fs="on"][data-fs-gothic] :is(#fs-cheer .fs-cheer-ach b, #fs-toast b) { font-family: var(--fs-f-ui) !important; font-weight: 500; letter-spacing: 0.04em; }
 html[data-fs="on"][data-fs-gothic] #fs-tip { font-family: var(--fs-f-text) !important; }
+
+
+/* Gothic: supporting stats cards get a thin line, so the torn frame marks
+   only the lead block (Needs work + Femme's Pick) and the tiles */
+html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-card:not(.fs-lead) {
+  border: 1px solid rgba(255, 111, 181, 0.2) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 14px 16px;
+}
+html[data-fs="on"][data-fs-gothic] #fs-stats .fs-st-card:not(.fs-lead) .fs-st-title { color: #e3cfdb; }
+/* Femme's Pick docked inside the Needs work card */
+html[data-fs="on"] #fs-stats .fs-st-card #fs-pick {
+  margin: 12px 0 0 !important;
+  padding: 12px 4px 2px !important;
+  background: none !important;
+  border: 0 !important;
+  border-top: 1px solid rgba(255, 111, 181, 0.22) !important;
+  border-image: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none;
+}
+
+
+/* ===== readability over the art ===== */
+/* profile left column sits on its own sheet */
+html[data-fs="on"] [data-fs-sheet="side"] {
+  background-color: var(--fs-panel) !important;
+  border-radius: 12px;
+  padding-top: 14px !important;
+  padding-bottom: 16px !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+html[data-fs="on"][data-fs-gothic] [data-fs-sheet="side"] { border-radius: 0; }
+html[data-fs="on"] [data-fs-sheet="side"] .text-sd-muted-foreground { color: #cdb3c4 !important; }
+/* LeetCode's Hard red is too dark on the plum glass */
+html[data-fs="on"] :is(.text-sd-hard, .text-difficulty-hard, .text-red-s, [class*="dark:text-dark-red-s"]) { color: #ff6f7d !important; }
+/* gallery caption and the section's small sub-title over the art */
+html[data-fs="on"] .fs-gal-text { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+html[data-fs="on"] .fs-gal-text .fs-happy { color: #ff8fc0; }
+html[data-fs="on"] #fs-stats .fs-st-head small { color: #d9c3d0; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+/* Edit Profile: the theme's pink outline instead of LeetCode green */
+html[data-fs="on"] a[class*="bg-green-0"][class*="text-green-s"] {
+  background: rgba(20, 8, 22, 0.5) !important;
+  color: #ffd0e3 !important;
+  border: 1.5px solid var(--fs-pink) !important;
+}
+html[data-fs="on"] a[class*="bg-green-0"][class*="text-green-s"]:hover { background: rgba(255, 79, 139, 0.18) !important; }
