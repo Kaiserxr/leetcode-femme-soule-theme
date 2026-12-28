@@ -270,14 +270,14 @@ html[data-fs="on"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 111, 
 }
 
 /* ---------- Accepted celebration ---------- */
-/* sits over the top of the code editor, clear of the result panel and console */
+/* middle right of the screen, where LeetCode itself shows its celebration */
 #fs-cheer {
   position: fixed;
-  left: 70%;
-  top: 90px;
+  right: 48px;
+  top: 50%;
   cursor: pointer;
   z-index: 2147483001;
-  transform: translateX(-50%);
+  transform: translateY(-50%);
   text-align: center;
   animation: fs-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
@@ -298,10 +298,10 @@ html[data-fs="on"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 111, 
   -webkit-text-stroke: 2px #e8409f;
   text-shadow: 0 0 18px var(--fs-pink), 3px 3px 0 #6b1d5c;
 }
-#fs-cheer.fs-out { transition: opacity 0.5s, transform 0.5s; opacity: 0; transform: translate(-50%, -20px); }
+#fs-cheer.fs-out { transition: opacity 0.5s, transform 0.5s; opacity: 0; transform: translate(0, calc(-50% - 20px)); }
 @keyframes fs-pop {
-  from { transform: translate(-50%, 120px) scale(0.6); opacity: 0; }
-  to { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  from { transform: translate(0, calc(-50% + 120px)) scale(0.6); opacity: 0; }
+  to { transform: translate(0, -50%) scale(1); opacity: 1; }
 }
 @keyframes fs-bounce {
   from { transform: translateY(0) rotate(-2deg); }
