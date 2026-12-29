@@ -364,6 +364,9 @@
     const tick = setInterval(() => {
       if (!pop.isConnected) return clearInterval(tick);
       pop.classList.toggle("fs-aside", blocked());
+      // on a Daily solve the achievement rows move into LeetCode's Daily pop-up
+      const dd = dailyDialog();
+      if (dd) { dressDaily(dd); pop.querySelector(".fs-cheer-list").style.display = "none"; }
       if (!started || pop.classList.contains("fs-out")) return;
       stay -= 200;
       if (stay <= 0) { clearInterval(tick); pop.classList.add("fs-out"); setTimeout(() => pop.remove(), 600); }
@@ -391,10 +394,120 @@
         more.textContent = `+${show.length - 3} more on your profile`;
         list.appendChild(more);
       }
+      lastAch = { at: Date.now(), show };
       stay = 3600 + Math.min(show.length, 3) * 700;
       close();
     });
   }
+  /* ---- LeetCode's "Daily Coding Challenge Completed!" pop-up, Femme Soule style ----
+     We don't know LeetCode's class names for it, so parts are found by their
+     text. LeetCode's own text, close button and Friends list keep working; we
+     add the plush, Femme's line, the last 7 Dailies as glasses and the
+     achievements from this solve. */
+  let lastAch = null;
+  function dailyDialog() {
+    for (const d of document.querySelectorAll('dialog[open], [role="dialog"], [data-fs-dialog]')) {
+      if (!d.closest(OWN) && /Daily Coding Challenge Completed/i.test(d.textContent) && d.getBoundingClientRect().width > 200) return d;
+    }
+    return null;
+  }
+  const leafWith = (root, re) => [...root.querySelectorAll("*")].filter((e) => re.test(e.textContent || "") && ![...e.children].some((c) => re.test(c.textContent || ""))).sort((a, b) => a.textContent.length - b.textContent.length)[0];
+  async function dailyWeek() {
+    // the last 7 Daily dates (LeetCode's day is UTC) and whether you solved each
+    const all = await new Promise((r) => chrome.storage.local.get(null, r));
+    const hist = Object.keys(all).filter((k) => k.startsWith("fsHist_")).map((k) => all[k])[0];
+    const out = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+      const slug = hist && hist.daily && hist.daily[d.slice(0, 7)] && hist.daily[d.slice(0, 7)][d];
+      const subs = slug && hist.problems[slug] ? hist.problems[slug].subs : [];
+      const done = i === 0 || subs.some(([t, c]) => c === "A" && new Date(t * 1000).toISOString().slice(0, 10) === d);
+      out.push({ d, done, label: new Date(d + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" }) });
+    }
+    return out;
+  }
+  function dressDaily(dlg) {
+    if (!settings.enabled) return;
+    if (dlg.dataset.fsDaily !== "1") {
+      dlg.dataset.fsDaily = "1";
+      // title: Asmoretto's bottle instead of the green check
+      const title = leafWith(dlg, /^\s*Daily Coding Challenge Completed!?\s*$/i);
+      if (title) {
+        title.classList.add("fs-dd-title");
+        const row = title.parentElement;
+        row.querySelectorAll(":scope > svg, :scope > img, :scope > div:empty, :scope > span:empty").forEach((x) => { if (!x.contains(title)) x.classList.add("fs-dd-hide"); });
+        const ic = document.createElement("img");
+        ic.className = "fs-dd-icon"; ic.alt = ""; ic.src = url("images/ach/asmoretto.png");
+        title.before(ic);
+      }
+      // streak: one big number with the plush and Femme's line
+      const streak = leafWith(dlg, /Completion Streak/i);
+      const n = streak && (streak.textContent.match(/\d+/) || [])[0];
+      const keep = leafWith(dlg, /Consistency is key/i);
+      if (streak) {
+        let box = streak;
+        while (box.parentElement && box.parentElement !== dlg && !box.parentElement.contains(keep)) box = box.parentElement;
+        const hero = document.createElement("div");
+        hero.className = "fs-dd-hero";
+        hero.innerHTML = `<img class="fs-dd-plush" alt="" src="${url("images/plush.png")}"><div><div class="fs-dd-num"></div><div class="fs-dd-lab">Dailies in a row</div><div class="fs-dd-line"><b>Femme:</b> \u201cSame time tomorrow, Darling?\u201d</div><div class="fs-dd-sub"></div></div>`;
+        hero.querySelector(".fs-dd-num").textContent = n || "";
+        if (keep) hero.querySelector(".fs-dd-sub").textContent = keep.textContent.trim();
+        box.before(hero);
+        streak.classList.add("fs-dd-hide");
+        if (keep) keep.classList.add("fs-dd-hide");
+        // LeetCode's gold coin: the biggest picture in the pop-up
+        const media = [...dlg.querySelectorAll("img, svg, canvas, video")].filter((m) => !m.closest(".fs-dd-hero") && !m.classList.contains("fs-dd-icon"))
+          .map((m) => [m, m.getBoundingClientRect()]).filter(([, r]) => r.width >= 70 && r.height >= 70).sort((a, b) => b[1].width * b[1].height - a[1].width * a[1].height);
+        if (media[0]) media[0][0].classList.add("fs-dd-hide");
+        // the last 7 Dailies as toast glasses
+        const week = document.createElement("div");
+        week.className = "fs-dd-week";
+        hero.after(week);
+        dailyWeek().then((days) => {
+          for (const x of days) {
+            const g = document.createElement("div");
+            g.className = "fs-dd-gl" + (x.done ? "" : " fs-miss");
+            g.title = x.d + (x.done ? ": solved" : ": missed");
+            g.innerHTML = `<img alt=""><span></span>`;
+            g.querySelector("img").src = url("images/ach/first-toast.png");
+            g.querySelector("span").textContent = x.label;
+            week.append(g);
+          }
+        });
+      }
+      // Time / Streak switch
+      for (const b of dlg.querySelectorAll("button, [role=tab], div, span")) {
+        if (/^(Time|Streak)$/.test((b.textContent || "").trim()) && !b.children.length) b.classList.add("fs-dd-seg");
+      }
+    }
+    // achievements from this solve, once they're known
+    if (!dlg.querySelector(".fs-dd-ach") && lastAch && Date.now() - lastAch.at < 120000) {
+      const wrap = document.createElement("div");
+      wrap.className = "fs-dd-ach";
+      wrap.innerHTML = `<div class="fs-dd-h">Earned with this solve</div>`;
+      lastAch.show.slice(0, 3).forEach((a, i) => {
+        const row = document.createElement("div");
+        row.className = "fs-cheer-ach" + (a.isNew ? " fs-new" : "");
+        row.style.animationDelay = i * 0.25 + "s";
+        row.innerHTML = `<img alt=""><span><b></b> \u00b7 <i></i></span>`;
+        row.querySelector("img").src = url("images/ach/" + a.id + ".png");
+        row.querySelector("b").textContent = (a.isNew ? "NEW \u00b7 " : "") + a.name;
+        row.querySelector("i").textContent = a.line;
+        wrap.append(row);
+      });
+      if (lastAch.show.length > 3) {
+        const more = document.createElement("div");
+        more.className = "fs-cheer-more"; more.textContent = `+${lastAch.show.length - 3} more on your profile`;
+        wrap.append(more);
+      }
+      const after = dlg.querySelector(".fs-dd-week") || dlg.querySelector(".fs-dd-hero");
+      const friends = leafWith(dlg, /^\s*Friends Check-?in\s*$/i);
+      if (after) after.after(wrap);
+      else if (friends) friends.parentElement.before(wrap);
+      else dlg.append(wrap);
+    }
+  }
+
   // is one of LeetCode's own pop-ups open right now?
   function blocked() {
     for (const d of document.querySelectorAll('dialog[open], [role="dialog"], [data-fs-dialog]')) {
@@ -801,7 +914,7 @@
     });
   }
 
-  setInterval(() => { noteOpened(); markSheet(); placeCharms(); decorateProfile(); updateSouls(); placePick(); markActiveNav(); prepFrames(); }, 1000);
+  setInterval(() => { noteOpened(); markSheet(); placeCharms(); decorateProfile(); updateSouls(); placePick(); markActiveNav(); prepFrames(); const dd = dailyDialog(); if (dd) dressDaily(dd); }, 1000);
 
   // Dev helper: lets a page script ask the extension to reload itself after
   // its files change (document.dispatchEvent(new Event("fs-dev-reload"))).

@@ -396,7 +396,7 @@ html:not([data-fs="on"]) .fs-avatar-bow,
 html:not([data-fs="on"]) .fs-standee { display: none; }
 
 /* ---------- Accepted: achievement line under the cheer ---------- */
-#fs-cheer .fs-cheer-ach {
+:is(#fs-cheer, [data-fs-daily]) .fs-cheer-ach {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -409,13 +409,13 @@ html:not([data-fs="on"]) .fs-standee { display: none; }
   font: 13px/1.3 system-ui, sans-serif;
   text-align: left;
 }
-#fs-cheer .fs-cheer-ach img {
+:is(#fs-cheer, [data-fs-daily]) .fs-cheer-ach img {
   width: 40px; height: 40px;
   border: 0; border-radius: 4px; box-shadow: none;
   image-rendering: pixelated;
   animation: none;
 }
-#fs-cheer .fs-cheer-ach b { color: #ff9bcb; }
+:is(#fs-cheer, [data-fs-daily]) .fs-cheer-ach b { color: #ff9bcb; }
 
 /* ---------- other verdicts: Steam-style achievement toast ---------- */
 #fs-toast {
@@ -792,9 +792,9 @@ html[data-fs="on"][data-fs-gothic] [data-track-load="description_content"] code 
 /* ---------- Accepted: achievements earned (stacked under the cheer) ---------- */
 #fs-cheer .fs-cheer-list { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 10px; min-height: 52px; }
 #fs-cheer .fs-cheer-list .fs-cheer-ach { margin-top: 0; opacity: 0; animation: fs-ach-in 0.4s ease-out forwards; }
-#fs-cheer .fs-cheer-ach i { font-style: normal; color: #d8bccd; }
-#fs-cheer .fs-cheer-ach.fs-new { border-color: #fe005b; box-shadow: 0 0 16px rgba(254, 0, 91, 0.55); }
-#fs-cheer .fs-cheer-ach.fs-new b { color: var(--fs-pink); }
+:is(#fs-cheer, [data-fs-daily]) .fs-cheer-ach i { font-style: normal; color: #d8bccd; }
+:is(#fs-cheer, [data-fs-daily]) .fs-cheer-ach.fs-new { border-color: #fe005b; box-shadow: 0 0 16px rgba(254, 0, 91, 0.55); }
+:is(#fs-cheer, [data-fs-daily]) .fs-cheer-ach.fs-new b { color: var(--fs-pink); }
 #fs-cheer .fs-cheer-more { font: 12px system-ui, sans-serif; color: #f2c6dc; text-shadow: 0 1px 3px #000; }
 @keyframes fs-ach-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
@@ -954,7 +954,7 @@ html[data-fs="on"] .fs-gallery { position: sticky; top: 72px; z-index: 1; }
 /* F12: in Gothic UI the cheer, toast and tooltip speak with the theme's fonts */
 html[data-fs="on"][data-fs-gothic] #fs-cheer .fs-cheer-text { font-family: var(--fs-f-title) !important; font-weight: 800; letter-spacing: 0.06em; }
 html[data-fs="on"][data-fs-gothic] :is(#fs-cheer .fs-cheer-ach, #fs-cheer .fs-cheer-more, #fs-toast) { font-family: var(--fs-f-text) !important; }
-html[data-fs="on"][data-fs-gothic] :is(#fs-cheer .fs-cheer-ach b, #fs-toast b) { font-family: var(--fs-f-ui) !important; font-weight: 500; letter-spacing: 0.04em; }
+html[data-fs="on"][data-fs-gothic] :is(#fs-cheer .fs-cheer-ach b, [data-fs-daily] .fs-cheer-ach b, #fs-toast b) { font-family: var(--fs-f-ui) !important; font-weight: 500; letter-spacing: 0.04em; }
 html[data-fs="on"][data-fs-gothic] #fs-tip { font-family: var(--fs-f-text) !important; }
 
 
@@ -995,3 +995,29 @@ html[data-fs="on"] a[class*="bg-green-0"][class*="text-green-s"] {
   border: 1.5px solid var(--fs-pink) !important;
 }
 html[data-fs="on"] a[class*="bg-green-0"][class*="text-green-s"]:hover { background: rgba(255, 79, 139, 0.18) !important; }
+
+/* ===== LeetCode's "Daily Coding Challenge Completed!" pop-up, Femme Soule style ===== */
+html[data-fs="on"] [data-fs-daily] .fs-dd-hide { display: none !important; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-title { font-family: var(--fs-f-head, Amarante, serif) !important; color: var(--fs-pink) !important; font-size: 20px !important; font-weight: 400 !important; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-icon { width: 30px; height: 30px; image-rendering: pixelated; flex: none; margin-right: 8px; vertical-align: middle; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-hero { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 8px; margin: 14px 0 4px; text-align: left; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-plush { width: 150px; filter: drop-shadow(0 8px 18px rgba(254, 0, 91, 0.35)); animation: fs-dd-bob 2.4s ease-in-out infinite; }
+@keyframes fs-dd-bob { 50% { transform: translateY(-6px) rotate(-2deg); } }
+html[data-fs="on"] [data-fs-daily] .fs-dd-num { font: 800 76px/0.9 var(--fs-f-title, Alegreya, serif); color: var(--fs-hot, #fe005b); text-shadow: 0 0 22px rgba(254, 0, 91, 0.45); }
+html[data-fs="on"] [data-fs-daily] .fs-dd-lab { font: 500 15px var(--fs-f-ui, Oswald, sans-serif); letter-spacing: 0.14em; text-transform: uppercase; color: #ffd0e3; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-line { margin-top: 10px; font: 14px var(--fs-f-text, Nunito, sans-serif); color: #e9d6e1; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-line b { color: #ff9bcb; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-sub { font: 12px var(--fs-f-text, Nunito, sans-serif); color: var(--fs-muted); margin-top: 4px; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-week { display: flex; justify-content: space-between; margin: 14px 0 4px; padding: 10px 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 111, 181, 0.16); }
+html[data-fs="on"] [data-fs-daily] .fs-dd-gl { display: flex; flex-direction: column; align-items: center; gap: 2px; font: 500 11px var(--fs-f-ui, Oswald, sans-serif); letter-spacing: 0.06em; color: var(--fs-muted); }
+html[data-fs="on"] [data-fs-daily] .fs-dd-gl img { width: 34px; height: 34px; image-rendering: pixelated; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-gl.fs-miss img { opacity: 0.22; filter: grayscale(1); }
+html[data-fs="on"] [data-fs-daily] .fs-dd-gl:last-child span { color: #ff9bcb; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-gl:last-child img { filter: drop-shadow(0 0 6px rgba(254, 0, 91, 0.8)); }
+html[data-fs="on"] [data-fs-daily] .fs-dd-ach { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 14px 0 6px; padding-top: 12px; border-top: 1px solid rgba(255, 111, 181, 0.2); }
+html[data-fs="on"] [data-fs-daily] .fs-dd-h { font: 400 15px var(--fs-f-head, Amarante, serif); color: #ffd0e3; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-ach .fs-cheer-ach { margin: 0; opacity: 0; animation: fs-ach-in 0.4s ease-out forwards; text-align: left; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-ach .fs-cheer-more { text-shadow: none; color: var(--fs-muted); }
+html[data-fs="on"] [data-fs-daily] .fs-dd-seg { font-family: var(--fs-f-ui, Oswald, sans-serif) !important; letter-spacing: 0.06em; }
+html[data-fs="on"] [data-fs-daily] [class*="bg-"] > .fs-dd-seg, html[data-fs="on"] [data-fs-daily] .fs-dd-seg[class*="bg-"] { color: #fff !important; }
+@media (prefers-reduced-motion: reduce) { html[data-fs="on"] [data-fs-daily] .fs-dd-plush { animation: none; } }
