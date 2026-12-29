@@ -572,7 +572,12 @@
     for (const d of document.querySelectorAll('dialog[open], [role="dialog"], [data-fs-dialog]')) {
       if (d.closest(OWN)) continue;
       const r = d.getBoundingClientRect();
-      if (r.width >= 300 && r.height >= 200 && getComputedStyle(d).visibility !== "hidden") return true;
+      if (r.width < 300 || r.height < 200) continue;
+      // only one that's really on screen: LeetCode keeps some drawers parked
+      // off-screen (and empty) until they're opened
+      const onScreen = r.left < innerWidth - 100 && r.right > 100 && r.top < innerHeight - 100 && r.bottom > 100;
+      const cs = getComputedStyle(d);
+      if (onScreen && cs.visibility !== "hidden" && +cs.opacity > 0.1 && d.innerText.trim()) return true;
     }
     return false;
   }
