@@ -350,17 +350,26 @@
     pop.title = "Click or press any key to close";
     // a click, Esc or simply typing again closes it, so it never sits on your code
     const dismiss = () => {
+      if (blocked()) return; // that key was for LeetCode's own pop-up
       document.removeEventListener("keydown", dismiss, true);
       if (!pop.isConnected || pop.classList.contains("fs-out")) return;
       pop.classList.add("fs-out"); setTimeout(() => pop.remove(), 600);
     };
     pop.addEventListener("click", dismiss);
     setTimeout(() => document.addEventListener("keydown", dismiss, true), 400);
-    let stay = 3600;
-    const close = () => {
-      setTimeout(() => pop.classList.add("fs-out"), stay);
-      setTimeout(() => pop.remove(), stay + 600);
-    };
+    // LeetCode's own pop-ups (like "Daily Coding Challenge Completed!") sit in
+    // the browser's top layer, above everything. While one is open the cheer
+    // hides and its clock stops; it comes back when that pop-up closes.
+    let stay = 3600, started = false;
+    const tick = setInterval(() => {
+      if (!pop.isConnected) return clearInterval(tick);
+      const b = blocked();
+      pop.style.visibility = b ? "hidden" : "";
+      if (b || !started || pop.classList.contains("fs-out")) return;
+      stay -= 200;
+      if (stay <= 0) { clearInterval(tick); dismiss(); }
+    }, 200);
+    const close = () => { started = true; };
     work.then((got) => {
       if (!got.length) got = [FS_ACH.find((a) => a.id === "first-toast")];
       // First Toast comes with every solve, so only show it when it's alone or new
@@ -386,6 +395,15 @@
       stay = 3600 + Math.min(show.length, 3) * 700;
       close();
     });
+  }
+  // is one of LeetCode's own pop-ups open right now?
+  function blocked() {
+    for (const d of document.querySelectorAll('dialog[open], [role="dialog"], [data-fs-dialog]')) {
+      if (d.closest(OWN)) continue;
+      const r = d.getBoundingClientRect();
+      if (r.width >= 300 && r.height >= 200 && getComputedStyle(d).visibility !== "hidden") return true;
+    }
+    return false;
   }
   // One hidden live region for screen readers: verdicts and achievements are
   // read out (the pop-ups themselves are decoration and come and go).
