@@ -339,7 +339,19 @@
     if (!settings.enabled || !settings.celebrate) return; // still recorded, just no pop-up
     if (Date.now() - lastCelebrated < 8000) return; // once per submission
     lastCelebrated = Date.now();
+    refreshWeek();
     document.getElementById("fs-cheer")?.remove();
+    // the Daily: LeetCode's own "Daily Coding Challenge Completed!" pop-up is the
+    // celebration (dressed up, with the achievements inside), so no cheer
+    if (/envType=daily-question/.test(location.search)) {
+      work.then((got) => {
+        const show = pickShown(got);
+        lastAch = { at: Date.now(), show };
+        announce("Accepted. " + show.map((x) => (x.isNew ? "New achievement: " : "") + x.name + ", " + x.line).join(". "));
+        const dd = dailyDialog(); if (dd) dressDaily(dd);
+      });
+      return;
+    }
     const pop = document.createElement("div");
     pop.id = "fs-cheer";
     pop.innerHTML = `
@@ -364,18 +376,17 @@
     const tick = setInterval(() => {
       if (!pop.isConnected) return clearInterval(tick);
       pop.classList.toggle("fs-aside", blocked());
-      // on a Daily solve the achievement rows move into LeetCode's Daily pop-up
+      // a Daily solved from elsewhere: once LeetCode's Daily pop-up opens it takes
+      // over (with the achievements), and the cheer leaves
       const dd = dailyDialog();
-      if (dd) { dressDaily(dd); pop.querySelector(".fs-cheer-list").style.display = "none"; }
+      if (dd) { dressDaily(dd); clearInterval(tick); pop.classList.add("fs-out"); setTimeout(() => pop.remove(), 600); return; }
       if (!started || pop.classList.contains("fs-out")) return;
       stay -= 200;
       if (stay <= 0) { clearInterval(tick); pop.classList.add("fs-out"); setTimeout(() => pop.remove(), 600); }
     }, 200);
     const close = () => { started = true; };
     work.then((got) => {
-      if (!got.length) got = [FS_ACH.find((a) => a.id === "first-toast")];
-      // First Toast comes with every solve, so only show it when it's alone or new
-      const show = got.filter((a) => a.id !== "first-toast" || a.isNew || got.length === 1);
+      const show = pickShown(got);
       const list = pop.querySelector(".fs-cheer-list");
       show.slice(0, 3).forEach((a, i) => {
         const row = document.createElement("div");
@@ -405,6 +416,35 @@
      add the plush, Femme's line, the last 7 Dailies as glasses and the
      achievements from this solve. */
   let lastAch = null;
+  // First Toast comes with every solve, so only show it when it's alone or new
+  function pickShown(got) {
+    if (!got.length) got = [FS_ACH.find((a) => a.id === "first-toast")];
+    return got.filter((a) => a.id !== "first-toast" || a.isNew || got.length === 1);
+  }
+  // The pop-up is dressed in the same task LeetCode adds it (a MutationObserver
+  // runs before the browser paints), so the old look never shows.
+  const DAILY_RE = /Daily Coding Challenge Completed/i;
+  function dailyRootFrom(node) {
+    if (node.nodeType === 3 ? !node.data.includes("Daily Coding") : node.nodeType !== 1) return null;
+    const el = node.nodeType === 3 ? node.parentElement : node;
+    // cheap checks first: this runs for every node LeetCode adds
+    if (!el || el.getElementsByTagName("*").length > 600 || el.closest(".monaco-editor, " + OWN)) return null;
+    if (!(el.textContent || "").includes("Daily Coding Challenge Completed")) return null;
+    const t = leafWith(el, DAILY_RE) || el;
+    let d = t.closest('dialog, [role="dialog"], [data-fs-dialog]');
+    if (!d) for (let a = t; a && a !== document.body; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.position === "fixed" || cs.position === "absolute" && parseInt(cs.zIndex, 10) >= 10) { d = a; break; }
+    }
+    return d;
+  }
+  new MutationObserver((muts) => {
+    if (!settings.enabled) return;
+    for (const m of muts) for (const n of m.addedNodes) {
+      const d = dailyRootFrom(n);
+      if (d) { scanNow(d); dressDaily(d); return; }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
   function dailyDialog() {
     for (const d of document.querySelectorAll('dialog[open], [role="dialog"], [data-fs-dialog]')) {
       if (!d.closest(OWN) && /Daily Coding Challenge Completed/i.test(d.textContent) && d.getBoundingClientRect().width > 200) return d;
@@ -412,6 +452,8 @@
     return null;
   }
   const leafWith = (root, re) => [...root.querySelectorAll("*")].filter((e) => re.test(e.textContent || "") && ![...e.children].some((c) => re.test(c.textContent || ""))).sort((a, b) => a.textContent.length - b.textContent.length)[0];
+  let weekCache = null;
+  function refreshWeek() { dailyWeek().then((w) => { weekCache = w; }).catch(() => {}); }
   async function dailyWeek() {
     // the last 7 Daily dates (LeetCode's day is UTC) and whether you solved each
     const all = await new Promise((r) => chrome.storage.local.get(null, r));
@@ -463,7 +505,8 @@
         const week = document.createElement("div");
         week.className = "fs-dd-week";
         hero.after(week);
-        dailyWeek().then((days) => {
+        const fill = (days) => {
+          week.replaceChildren();
           for (const x of days) {
             const g = document.createElement("div");
             g.className = "fs-dd-gl" + (x.done ? "" : " fs-miss");
@@ -473,7 +516,10 @@
             g.querySelector("span").textContent = x.label;
             week.append(g);
           }
-        });
+        };
+        // drawn at once from the cache (no flash), then checked against fresh data
+        if (weekCache) fill(weekCache.map((x, i) => (i === 6 ? { ...x, done: true } : x)));
+        dailyWeek().then(fill);
       }
       // Time / Streak switch
       for (const b of dlg.querySelectorAll("button, [role=tab], div, span")) {
@@ -914,6 +960,9 @@
     });
   }
 
+  if (/^\/problems\//.test(location.pathname)) setTimeout(refreshWeek, 3000);
+  // the plush and glass pictures are fetched once now, so they're ready when the pop-up opens
+  [url("images/plush.png"), url("images/ach/first-toast.png"), url("images/ach/asmoretto.png")].forEach((u) => { new Image().src = u; });
   setInterval(() => { noteOpened(); markSheet(); placeCharms(); decorateProfile(); updateSouls(); placePick(); markActiveNav(); prepFrames(); const dd = dailyDialog(); if (dd) dressDaily(dd); }, 1000);
 
   // Dev helper: lets a page script ask the extension to reload itself after
