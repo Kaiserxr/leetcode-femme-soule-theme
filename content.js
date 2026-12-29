@@ -357,17 +357,16 @@
     };
     pop.addEventListener("click", dismiss);
     setTimeout(() => document.addEventListener("keydown", dismiss, true), 400);
-    // LeetCode's own pop-ups (like "Daily Coding Challenge Completed!") sit in
-    // the browser's top layer, above everything. While one is open the cheer
-    // hides and its clock stops; it comes back when that pop-up closes.
+    // LeetCode's own pop-ups (like "Daily Coding Challenge Completed!") open in
+    // the centre too: while one is up, the cheer steps aside to the right so
+    // both show at the same time
     let stay = 3600, started = false;
     const tick = setInterval(() => {
       if (!pop.isConnected) return clearInterval(tick);
-      const b = blocked();
-      pop.style.visibility = b ? "hidden" : "";
-      if (b || !started || pop.classList.contains("fs-out")) return;
+      pop.classList.toggle("fs-aside", blocked());
+      if (!started || pop.classList.contains("fs-out")) return;
       stay -= 200;
-      if (stay <= 0) { clearInterval(tick); dismiss(); }
+      if (stay <= 0) { clearInterval(tick); pop.classList.add("fs-out"); setTimeout(() => pop.remove(), 600); }
     }, 200);
     const close = () => { started = true; };
     work.then((got) => {

@@ -299,6 +299,9 @@ html[data-fs="on"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 111, 
   text-shadow: 0 0 18px var(--fs-pink), 3px 3px 0 #6b1d5c;
 }
 #fs-cheer.fs-out { transition: opacity 0.5s, transform 0.5s; opacity: 0; transform: translate(-50%, calc(-50% - 20px)); }
+/* stepped aside while LeetCode's own centred pop-up is open */
+#fs-cheer.fs-aside { left: auto; right: 40px; transform: translate(0, -50%); animation: none; }
+#fs-cheer.fs-aside.fs-out { transform: translate(0, calc(-50% - 20px)); }
 @keyframes fs-pop {
   from { transform: translate(-50%, calc(-50% + 120px)) scale(0.6); opacity: 0; }
   to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
