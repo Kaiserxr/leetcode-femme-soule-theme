@@ -440,11 +440,17 @@
   }
   new MutationObserver((muts) => {
     if (!settings.enabled) return;
-    for (const m of muts) for (const n of m.addedNodes) {
-      const d = dailyRootFrom(n);
-      if (d) { scanNow(d); dressDaily(d); return; }
+    for (const m of muts) {
+      // something added inside a pop-up we already dressed (e.g. the coin animation loading late)
+      const inside = m.target.nodeType === 1 ? m.target.closest("[data-fs-daily]") : m.target.parentElement && m.target.parentElement.closest("[data-fs-daily]");
+      if (inside) { hideCoin(inside); continue; }
+      const nodes = m.type === "characterData" ? [m.target] : m.addedNodes;
+      for (const n of nodes) {
+        const d = dailyRootFrom(n);
+        if (d) { scanNow(d); dressDaily(d); return; }
+      }
     }
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   function dailyDialog() {
     for (const d of document.querySelectorAll('dialog[open], [role="dialog"], [data-fs-dialog]')) {
       if (!d.closest(OWN) && /Daily Coding Challenge Completed/i.test(d.textContent) && d.getBoundingClientRect().width > 200) return d;
@@ -468,10 +474,20 @@
     }
     return out;
   }
+  // LeetCode's gold coin (a picture or an animation): any big picture that isn't ours
+  function hideCoin(dlg) {
+    for (const m of dlg.querySelectorAll("img, svg, canvas, video, lottie-player, dotlottie-player")) {
+      if (m.closest(".fs-dd-hero, .fs-dd-week, .fs-dd-ach, .fs-dd-hide") || m.classList.contains("fs-dd-icon")) continue;
+      const r = m.getBoundingClientRect();
+      if (r.width >= 70 && r.height >= 70) m.classList.add("fs-dd-hide");
+    }
+  }
   function dressDaily(dlg) {
     if (!settings.enabled) return;
     if (dlg.dataset.fsDaily !== "1") {
       dlg.dataset.fsDaily = "1";
+      // a coin picture that only gets its size once it has loaded
+      dlg.addEventListener("load", () => hideCoin(dlg), true);
       // title: Asmoretto's bottle instead of the green check
       const title = leafWith(dlg, /^\s*Daily Coding Challenge Completed!?\s*$/i);
       if (title) {
@@ -497,10 +513,7 @@
         box.before(hero);
         streak.classList.add("fs-dd-hide");
         if (keep) keep.classList.add("fs-dd-hide");
-        // LeetCode's gold coin: the biggest picture in the pop-up
-        const media = [...dlg.querySelectorAll("img, svg, canvas, video")].filter((m) => !m.closest(".fs-dd-hero") && !m.classList.contains("fs-dd-icon"))
-          .map((m) => [m, m.getBoundingClientRect()]).filter(([, r]) => r.width >= 70 && r.height >= 70).sort((a, b) => b[1].width * b[1].height - a[1].width * a[1].height);
-        if (media[0]) media[0][0].classList.add("fs-dd-hide");
+        hideCoin(dlg);
         // the last 7 Dailies as toast glasses
         const week = document.createElement("div");
         week.className = "fs-dd-week";
