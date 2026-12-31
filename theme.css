@@ -1021,3 +1021,6 @@ html[data-fs="on"] [data-fs-daily] .fs-dd-ach .fs-cheer-more { text-shadow: none
 html[data-fs="on"] [data-fs-daily] .fs-dd-seg { font-family: var(--fs-f-ui, Oswald, sans-serif) !important; letter-spacing: 0.06em; }
 html[data-fs="on"] [data-fs-daily] [class*="bg-"] > .fs-dd-seg, html[data-fs="on"] [data-fs-daily] .fs-dd-seg[class*="bg-"] { color: #fff !important; }
 @media (prefers-reduced-motion: reduce) { html[data-fs="on"] [data-fs-daily] .fs-dd-plush { animation: none; } }
+html[data-fs="on"] [data-fs-daily] .fs-dd-award { font: 800 26px/1.15 var(--fs-f-title, Alegreya, serif) !important; color: #ffd0e3 !important; text-align: left !important; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-award * { font: inherit !important; }
+html[data-fs="on"] [data-fs-daily] .fs-dd-award :is(a, span, b, strong) { color: var(--fs-hot, #fe005b) !important; }

@@ -499,21 +499,33 @@
         title.before(ic);
       }
       // streak: one big number with the plush and Femme's line
+      // (on the last Daily of a month LeetCode says "You have been awarded DCC
+      // <month>!" instead of the streak; the plush and glasses come either way)
       const streak = leafWith(dlg, /Completion Streak/i);
+      const award = !streak && leafWith(dlg, /have been awarded/i);
+      const head = streak || award;
       const n = streak && (streak.textContent.match(/\d+/) || [])[0];
       const keep = leafWith(dlg, /Consistency is key/i);
-      if (streak) {
-        let box = streak;
+      if (head) {
+        let box = head;
         while (box.parentElement && box.parentElement !== dlg && !box.parentElement.contains(keep)) box = box.parentElement;
         const hero = document.createElement("div");
         hero.className = "fs-dd-hero";
         hero.innerHTML = `<img class="fs-dd-plush" alt="" src="${url("images/plush.png")}"><div><div class="fs-dd-num"></div><div class="fs-dd-lab">Dailies in a row</div><div class="fs-dd-line"><b>Femme:</b> \u201cSame time tomorrow, Darling?\u201d</div><div class="fs-dd-sub"></div></div>`;
-        hero.querySelector(".fs-dd-num").textContent = n || "";
+        if (streak) hero.querySelector(".fs-dd-num").textContent = n || "";
+        else {
+          // the award line (with LeetCode's coloured badge name) in place of the number
+          const a = award.cloneNode(true);
+          a.classList.add("fs-dd-award");
+          hero.querySelector(".fs-dd-num").replaceWith(a);
+          hero.querySelector(".fs-dd-lab").remove();
+          hero.querySelector(".fs-dd-line").innerHTML = "<b>Femme:</b> \u201cA whole month with me? See you next month, Darling.\u201d";
+        }
         if (keep) hero.querySelector(".fs-dd-sub").textContent = keep.textContent.trim();
         box.before(hero);
-        streak.classList.add("fs-dd-hide");
+        head.classList.add("fs-dd-hide");
         if (keep) keep.classList.add("fs-dd-hide");
-        hideCoin(dlg);
+        if (streak) hideCoin(dlg);
         // the last 7 Dailies as toast glasses
         const week = document.createElement("div");
         week.className = "fs-dd-week";
